@@ -1,0 +1,28 @@
+# .DS_Store
+.DS_Store
+__pycache__/
+*.py[cod]
+
+# Secrets : la clé API Splash vit hors dépôt (~/.splashdash/splash.key)
+*.key
+*.pem
+id_rsa*
+id_ed25519*
+id_ecdsa*
+*_ed25519
+key
+config.json
+.splashdash/
+.env
+.env.*
+
+# Données locales du dashboard
+data/
+*.db
+*.db-*
+*.sqlite*-wal
+*.sqlite*-shm
+*.sqlite
+*.sqlite3
+*.log
+!docs/samples/*.log.excerpt.txt

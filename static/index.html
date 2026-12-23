@@ -1,0 +1,2020 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Splash Dashboard</title>
+<style>
+  :root {
+    --bg: #ffffff; --bg-soft: #f7f7f8; --fg: #18181b; --muted: #71717a;
+    --border: #e4e4e7; --accent: #2563eb; --accent-soft: #eff6ff;
+    --good: #16a34a; --warn: #d97706; --bad: #dc2626;
+    --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #09090b; --bg-soft: #18181b; --fg: #fafafa; --muted: #a1a1aa;
+      --border: #27272a; --accent: #60a5fa; --accent-soft: #172554;
+    }
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: var(--sans); background: var(--bg); color: var(--fg);
+         font-size: 14px; line-height: 1.5; -webkit-font-smoothing: antialiased; }
+  .wrap { max-width: 1200px; margin: 0 auto; padding: 24px; }
+
+  /* Login */
+  .login { position: fixed; inset: 0; background: var(--bg); display: flex;
+           align-items: center; justify-content: center; z-index: 100; }
+  .login-box { width: 320px; padding: 32px; border: 1px solid var(--border);
+               border-radius: 12px; background: var(--bg-soft); }
+  .login-box h1 { font-size: 18px; margin-bottom: 8px; }
+  .login-box p { color: var(--muted); font-size: 13px; margin-bottom: 20px; }
+  .login-box input { width: 100%; padding: 10px 12px; border: 1px solid var(--border);
+                     border-radius: 8px; background: var(--bg); color: var(--fg);
+                     font-family: var(--mono); font-size: 13px; margin-bottom: 12px; }
+  .login-box button { width: 100%; padding: 10px; border: none; border-radius: 8px;
+                      background: var(--accent); color: #fff; font-size: 14px;
+                      font-weight: 500; cursor: pointer; }
+  .login-box button:hover { opacity: .9; }
+  .login-error { color: var(--bad); font-size: 12px; margin-top: 8px; display: none; }
+
+  /* Header */
+  header { display: flex; align-items: center; justify-content: space-between;
+           padding-bottom: 20px; border-bottom: 1px solid var(--border); margin-bottom: 24px; }
+  header h1 { font-size: 18px; font-weight: 600; }
+  header .sub { color: var(--muted); font-size: 12px; margin-top: 2px; }
+  .status-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%;
+                margin-right: 6px; }
+  .status-dot.on { background: var(--good); }
+  .status-dot.off { background: var(--bad); }
+
+  /* Tabs */
+  nav { display: flex; gap: 4px; margin-bottom: 24px; border-bottom: 1px solid var(--border); }
+  nav button { padding: 10px 16px; border: none; background: none; color: var(--muted);
+               font-size: 13px; font-weight: 500; cursor: pointer; border-bottom: 2px solid transparent; }
+  nav button.active { color: var(--fg); border-bottom-color: var(--accent); }
+  nav button:hover { color: var(--fg); }
+
+  /* Cards */
+  .grid { display: grid; gap: 16px; }
+  .grid-4 { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+  .grid-2 { grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
+  .card { border: 1px solid var(--border); border-radius: 10px; padding: 16px;
+          background: var(--bg-soft); }
+  .card .label { color: var(--muted); font-size: 12px; text-transform: uppercase;
+                 letter-spacing: .05em; margin-bottom: 6px; }
+  .card .value { font-family: var(--mono); font-size: 24px; font-weight: 600; }
+  .card .value.small { font-size: 17px; }
+  .card .hint { color: var(--muted); font-size: 12px; margin-top: 4px; }
+  .card .head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+
+  /* Petites lignes clé/valeur des blocs Splash */
+  .stats { margin-top: 10px; }
+  .stat { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0;
+          border-bottom: 1px dashed var(--border); font-size: 12px; }
+  .stat:last-child { border-bottom: none; }
+  .stat .k { color: var(--muted); }
+  .stat .v { font-family: var(--mono); text-align: right; word-break: break-word; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .chip { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px;
+          border: 1px solid var(--border); background: var(--bg); font-size: 11px;
+          font-family: var(--mono); }
+  .meter { height: 6px; background: var(--border); border-radius: 3px; margin-top: 8px; overflow: hidden; }
+  .meter > div { height: 100%; }
+  .parts-bar { display: flex; height: 14px; border-radius: 4px; overflow: hidden;
+               background: var(--border); margin: 8px 0 4px; }
+  .parts-bar > div { height: 100%; }
+  .banner { border: 1px solid var(--warn); border-radius: 10px; padding: 10px 14px;
+            margin-bottom: 16px; color: var(--warn); font-size: 13px; background: var(--bg-soft); }
+
+  /* Tables */
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { text-align: left; padding: 8px 12px; color: var(--muted); font-weight: 500;
+       font-size: 12px; text-transform: uppercase; letter-spacing: .05em;
+       border-bottom: 1px solid var(--border); }
+  td { padding: 8px 12px; border-bottom: 1px solid var(--border); font-family: var(--mono); }
+  tr:hover td { background: var(--bg-soft); }
+  .num { text-align: right; }
+
+  /* Filters */
+  .filters { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
+  .filters select, .filters input { padding: 6px 10px; border: 1px solid var(--border);
+                                    border-radius: 6px; background: var(--bg); color: var(--fg);
+                                    font-size: 13px; }
+
+  /* Pagination */
+  [hidden] { display: none !important; }
+  .pager { display: flex; align-items: center; gap: 12px; justify-content: flex-end;
+           margin-top: 12px; }
+  .pager button { padding: 6px 12px; border: 1px solid var(--border); border-radius: 6px;
+                  background: var(--bg); color: var(--fg); font-size: 13px;
+                  font-family: var(--sans); cursor: pointer; }
+  .pager button:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+  .pager button:disabled { opacity: .45; cursor: not-allowed; }
+  .pager .pager-info { color: var(--muted); font-size: 12px; font-family: var(--mono); }
+
+  /* Charts */
+  .chart-box { border: 1px solid var(--border); border-radius: 10px; padding: 16px;
+               background: var(--bg-soft); position: relative; }
+  .chart-box h3 { font-size: 13px; font-weight: 500; color: var(--muted); }
+  .chart-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+  .chart-hint { color: var(--muted); font-size: 11px; white-space: nowrap; }
+  .chart-head-right { display: flex; align-items: center; gap: 8px; margin-left: auto; flex: none; }
+  .chart-fs-btn { width: 24px; height: 24px; padding: 0; display: inline-flex; align-items: center; justify-content: center;
+                  border: none; border-radius: 6px; background: transparent; color: var(--fg);
+                  font-size: 14px; line-height: 1; font-family: var(--sans); cursor: pointer;
+                  opacity: .78; transition: opacity .15s ease; }
+  .chart-fs-btn:hover, .chart-fs-btn:focus-visible { opacity: 1; }
+  .chart-fs-btn:focus-visible { outline: 1px solid var(--accent); }
+  /* Plein écran : la carte devient un overlay opaque couvrant le viewport. */
+  .chart-box.fs { position: fixed; inset: 0; z-index: 1000; border-radius: 0;
+                  background: var(--bg); padding: 24px; overflow: auto;
+                  display: flex; flex-direction: column; }
+  .chart-box.fs .chart-canvas { flex: 1; }
+  .chart-canvas { position: relative; width: 100%; touch-action: none; cursor: crosshair; }
+  .chart-canvas svg { display: block; width: 100%; height: auto; user-select: none; }
+  .chart-tip { position: absolute; display: none; pointer-events: none; z-index: 4;
+               background: var(--bg); border: 1px solid var(--border); border-radius: 6px;
+               padding: 4px 8px; font-family: var(--mono); font-size: 11px; white-space: nowrap;
+               box-shadow: 0 2px 10px rgba(0,0,0,.12); }
+  .chart-toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+  .chart-toolbar .btn-group { display: inline-flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+  .chart-toolbar button { padding: 6px 10px; border: none; background: var(--bg); color: var(--fg);
+                          font-size: 12px; font-family: var(--sans); cursor: pointer;
+                          border-right: 1px solid var(--border); }
+  .chart-toolbar button:last-child { border-right: none; }
+  .chart-toolbar button:hover:not(:disabled) { color: var(--accent); }
+  .chart-toolbar button:disabled { opacity: .45; cursor: not-allowed; }
+  .chart-toolbar button.active { background: var(--accent); color: #fff; }
+  .chart-toolbar button.active:hover:not(:disabled) { color: #fff; }
+  .chart-window { color: var(--muted); font-size: 12px; font-family: var(--mono); margin-left: auto; }
+  .chart-help { color: var(--muted); font-size: 12px; margin-bottom: 16px; }
+  /* Légende de séries (une par graphique) : pastille + libellé, cliquable pour masquer/afficher */
+  .chart-legend-inline { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 8px; }
+  .legend-item { display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px;
+    border: 1px solid var(--border); border-radius: 999px; background: var(--bg);
+    color: var(--fg); font-size: 11px; font-family: var(--sans); cursor: pointer; }
+  .legend-item:hover { border-color: var(--accent); }
+  .legend-item:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .legend-item .legend-dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+  .legend-item .legend-label { white-space: nowrap; }
+  .legend-item.hidden { opacity: .45; }
+  .legend-item.hidden .legend-label { text-decoration: line-through; }
+  #view-charts .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  @media (max-width: 760px) { #view-charts .grid { grid-template-columns: 1fr; } }
+  svg { display: block; width: 100%; height: auto; }
+
+  /* Expandable rows */
+  .expand { cursor: pointer; }
+  .expand:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .expand-btn { background: none; border: none; padding: 0; font: inherit; color: inherit; cursor: pointer; }
+  .expand-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .detail { display: none; padding: 12px; background: var(--bg); border-radius: 6px;
+            margin-top: 8px; font-family: var(--mono); font-size: 12px; }
+  .detail.show { display: block; }
+  .detail-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+                 gap: 0 24px; }
+  .detail-sub { margin-top: 10px; color: var(--muted); font-size: 11px; text-transform: uppercase;
+                letter-spacing: .05em; }
+  .detail-pre { white-space: pre-wrap; word-break: break-word; margin-top: 4px;
+                font-family: var(--mono); font-size: 12px; }
+
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 999px;
+           font-size: 11px; font-weight: 500; }
+  .badge.good { background: #dcfce7; color: #166534; }
+  .badge.bad { background: #fee2e2; color: #991b1b; }
+  .badge.warn { background: #fef3c7; color: #92400e; }
+  @media (prefers-color-scheme: dark) {
+    .badge.good { background: #14532d; color: #86efac; }
+    .badge.bad { background: #7f1d1d; color: #fca5a5; }
+    .badge.warn { background: #78350f; color: #fcd34d; }
+  }
+
+  .empty { text-align: center; padding: 40px; color: var(--muted); }
+  .section { display: none; }
+  .section.active { display: block; }
+
+  /* Barre de période de l'Aperçu (filtre les KPI historiques) */
+  .ov-toolbar { display: flex; align-items: center; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
+  .ov-toolbar label { color: var(--muted); font-size: 12px; }
+  .ov-toolbar select { padding: 7px 10px; border: 1px solid var(--border); border-radius: 8px;
+                       background: var(--bg); color: var(--fg); font-size: 13px;
+                       font-family: var(--sans); max-width: 100%; }
+  .ov-toolbar select:hover { border-color: var(--accent); }
+  .ov-filter-note { color: var(--muted); font-size: 12px; }
+
+  /* Settings (menu langue) */
+  .header-actions { display: flex; align-items: center; gap: 8px; }
+  .settings-wrap { position: relative; }
+  #settings-btn, #logout-btn { padding: 6px 12px; border: 1px solid var(--border); border-radius: 6px;
+                  background: var(--bg); color: var(--fg); font-size: 13px;
+                  font-family: var(--sans); cursor: pointer; }
+  #settings-btn:hover, #logout-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .settings-panel { position: absolute; right: 0; top: calc(100% + 8px); z-index: 50;
+                    width: 250px; padding: 16px; border: 1px solid var(--border);
+                    border-radius: 10px; background: var(--bg); color: var(--fg);
+                    box-shadow: 0 8px 24px rgba(0,0,0,.12); }
+  .settings-panel h2 { font-size: 14px; font-weight: 600; margin-bottom: 12px; }
+  .settings-panel label.settings-label { display: block; color: var(--muted);
+                                         font-size: 12px; margin-bottom: 6px; }
+  .settings-panel select { width: 100%; padding: 7px 10px; border: 1px solid var(--border);
+                           border-radius: 6px; background: var(--bg); color: var(--fg);
+                           font-size: 13px; font-family: var(--sans); }
+  .settings-panel .settings-note { color: var(--muted); font-size: 12px; margin-top: 10px; }
+  .settings-panel .settings-sep { border: none; border-top: 1px solid var(--border); margin: 14px 0; }
+  .settings-panel .settings-check { display: flex; gap: 8px; align-items: flex-start; color: var(--fg); font-size: 13px; cursor: pointer; }
+  .settings-panel .settings-check input { margin-top: 2px; }
+</style>
+</head>
+<body>
+
+<div class="login" id="login-overlay" style="display:none">
+  <form class="login-box" id="login-form">
+    <h1>Splash Dashboard</h1>
+    <p data-i18n="login.subtitle">Clé d'accès persistante (voir ~/.splashdash/key).</p>
+    <input id="login-key" type="password" autocomplete="current-password" data-i18n-placeholder="login.placeholder" data-i18n-label="login.placeholder" aria-label="Clé" placeholder="Clé">
+    <button type="submit" data-i18n="login.button">Se connecter</button>
+    <div class="login-error" id="login-error"></div>
+  </form>
+</div>
+
+<div class="wrap" id="app">
+  <header>
+    <div>
+      <h1>Splash Dashboard</h1>
+      <div class="sub"><span class="status-dot" id="dot"></span><span id="status-text">—</span></div>
+    </div>
+    <div class="header-actions">
+      <div class="settings-wrap">
+        <button id="settings-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="settings-panel">⚙ <span data-i18n="settings.title">Paramètres</span></button>
+        <div class="settings-panel" id="settings-panel" role="dialog" aria-labelledby="settings-title" hidden>
+          <h2 id="settings-title" data-i18n="settings.title">Paramètres</h2>
+          <label class="settings-label" for="set-lang" data-i18n="settings.language">Langue</label>
+          <select id="set-lang">
+            <option value="auto" data-i18n="settings.lang_auto">Défaut (navigateur)</option>
+            <option value="fr">Français</option>
+            <option value="en">English</option>
+            <option value="es">Español</option>
+            <option value="it">Italiano</option>
+            <option value="de">Deutsch</option>
+          </select>
+          <p class="settings-note" data-i18n="settings.language_hint">« Défaut » suit la langue du navigateur.</p>
+          <hr class="settings-sep">
+          <label class="settings-check" for="set-rotate"><input type="checkbox" id="set-rotate"> <span data-i18n="settings.rotate_label">Rotation de la clé au démarrage</span></label>
+          <p class="settings-note" data-i18n="settings.rotate_hint">Si activée, une nouvelle clé est générée à chaque redémarrage et les sessions existantes sont invalidées. Sinon, la clé de ~/.splashdash/key est réutilisée.</p>
+          <p class="settings-note" id="set-rotate-feedback" role="status" aria-live="polite"></p>
+        </div>
+      </div>
+      <button id="logout-btn" type="button" data-i18n="header.logout">Se déconnecter</button>
+    </div>
+  </header>
+
+  <nav role="tablist" aria-label="Vues" data-i18n-label="nav.label">
+    <button type="button" id="tab-overview" role="tab" aria-selected="true" aria-controls="view-overview" class="active" data-view="overview" tabindex="0" data-i18n="nav.overview">Aperçu</button>
+    <button type="button" id="tab-history" role="tab" aria-selected="false" aria-controls="view-history" data-view="history" tabindex="-1" data-i18n="nav.history">Historique</button>
+    <button type="button" id="tab-charts" role="tab" aria-selected="false" aria-controls="view-charts" data-view="charts" tabindex="-1" data-i18n="nav.charts">Graphiques</button>
+    <button type="button" id="tab-compare" role="tab" aria-selected="false" aria-controls="view-compare" data-view="compare" tabindex="-1" data-i18n="nav.compare">Comparatif</button>
+  </nav>
+
+  <div class="section active" id="view-overview" role="tabpanel" aria-labelledby="tab-overview"></div>
+  <div class="section" id="view-history" role="tabpanel" aria-labelledby="tab-history"></div>
+  <div class="section" id="view-charts" role="tabpanel" aria-labelledby="tab-charts"></div>
+  <div class="section" id="view-compare" role="tabpanel" aria-labelledby="tab-compare"></div>
+</div>
+
+<script>
+const API = "";
+
+/* ---------- i18n : 5 langues, défaut = navigateur, persistance localStorage ---------- */
+const I18N = {
+  fr: {
+    "nav.overview": "Aperçu", "nav.history": "Historique", "nav.charts": "Graphiques", "nav.compare": "Comparatif",
+    "nav.label": "Vues",
+    "login.subtitle": "Clé d'accès persistante (voir ~/.splashdash/key).",
+    "login.placeholder": "Clé", "login.button": "Se connecter",
+    "login.invalid": "Clé invalide.", "login.too_many": "Trop de tentatives, réessayez dans 30 s.",
+    "header.logout": "Se déconnecter",
+    "status.updated": "maj {time}", "status.api_error": "erreur API — {msg}", "status.unreachable": "injoignable",
+    "settings.title": "Paramètres", "settings.language": "Langue",
+    "settings.lang_auto": "Défaut (navigateur)", "settings.language_hint": "« Défaut » suit la langue du navigateur.",
+    "settings.rotate_label": "Rotation de la clé au démarrage", "settings.rotate_hint": "Si activée, une nouvelle clé est générée à chaque redémarrage et les sessions existantes sont invalidées. Sinon, la clé de ~/.splashdash/key est réutilisée.", "settings.saved": "Enregistré.", "settings.save_error": "Enregistrement impossible.",
+    "common.no_data": "Pas de données", "common.load_error": "Erreur de chargement — réessayez.",
+    "unit.d": "j", "unit.h": "h", "unit.min": "min", "unit.s": "s",
+    "ov.period_label": "Période", "ov.note_all": "KPI sur tout l'historique", "ov.note_period": "KPI sur la période sélectionnée",
+    "ov.requests": "Requêtes", "ov.tokens_hint": "moy. {inp} in · {out} out",
+    "ov.cur_tps": "Débit actuel", "ov.cur_tps_hint": "cumulé : décode {decode} t/s · prefill {prefill} t/s",
+    "ov.avg_tps": "Débit moyen", "ov.min_max": "min {min} · max {max}",
+    "ov.avg_ttft": "TTFT moyen", "ov.ttft_hint": "temps au premier token",
+    "ov.avg_total": "Durée moyenne", "ov.per_request": "par requête",
+    "ov.offline": "Moteur Splash injoignable — les données live sont indisponibles (historique toujours servi).",
+    "ov.active": "Requêtes actives", "ov.active_hint": "{n} en vol",
+    "ov.scheduler": "Scheduler", "ov.req_counts": "Cumuls moteur",
+    "ov.engine": "État moteur", "ov.ready": "prêt", "ov.not_ready": "non prêt",
+    "ov.phase": "Phase", "ov.phase_idle": "inactif", "ov.phase_prefill": "prefill", "ov.phase_decode": "décode", "ov.phase_mixed": "prefill + décode",
+    "ov.uptime": "En service depuis",
+    "ov.transport": "Transport", "ov.restarts": "redémarrages", "ov.recovering": "récupération", "ov.pending": "en attente",
+    "ov.thermal": "Thermique", "ov.gpu_share": "Part GPU", "ov.gpu_share_paused": "pausé {ms}",
+    "ov.ttft_parts": "Décomposition TTFT", "ov.ttft_parts_hint": "p50 / p95",
+    "ov.parts.own_prefill": "prefill propre", "ov.parts.claim_wait": "attente claim", "ov.parts.decode": "décode",
+    "ov.parts.other_prefill": "prefill autres", "ov.parts.unit_wait": "attente unité", "ov.parts.rest": "reste",
+    "ov.gaps": "Gaps de décodage", "ov.gap_p50": "p50", "ov.gap_p95": "p95", "ov.gap_p99": "p99",
+    "ov.itl": "Inter-token (ITL)", "ov.itl_hint": "p50 / p95",
+    "ov.kv": "KV cache", "ov.kv_hit": "Hit rate requêtes", "ov.kv_token_hit": "Hit rate tokens",
+    "ov.kv_reused": "Tokens réutilisés", "ov.kv_hit_tokens": "Tokens KV touchés", "ov.kv_alloc": "KV alloué", "ov.kv_pages": "Pages actives",
+    "ov.memory": "Mémoire modèle", "ov.mem_peak": "Pic", "ov.mem_limit": "Limite", "ov.mem_headroom": "Marge",
+    "ov.gpu": "GPU", "ov.gpu_unavailable": "indisponible", "ov.gpu_hint": "Device Utilization",
+    "ov.ram": "RAM système", "ov.free": "{n} GB libres",
+    "hist.period_title": "Période", "hist.period_all": "Tout", "hist.period_7d": "7 jours", "hist.period_30d": "30 jours",
+    "hist.dialect": "Protocole", "hist.all_dialects": "Tous les protocoles",
+    "hist.search_placeholder": "Rechercher…",
+    "hist.pager_info": "{start}–{end} sur {total}", "hist.limit_label": "Lignes par page",
+    "hist.prev": "Précédent", "hist.next": "Suivant", "hist.empty": "Aucune requête", "hist.expand": "Détails de la requête",
+    "hist.col.time": "Heure", "hist.col.endpoint": "Endpoint", "hist.col.tokens_in": "Tokens in",
+    "hist.col.tokens_out": "Tokens out", "hist.col.ttft": "TTFT", "hist.col.duration": "Durée",
+    "hist.col.tps": "t/s", "hist.col.stop": "Stop",
+    "hist.detail_prompt": "Prompt", "hist.detail_response": "Réponse", "hist.detail.ttft_parts": "Décomposition TTFT",
+    "hist.k.reqid": "ID requête", "hist.k.model": "Modèle", "hist.k.source": "Source", "hist.k.dialect": "Dialecte",
+    "hist.k.cached": "Tokens en cache", "hist.k.effort": "Effort", "hist.k.reuse": "Fin de réutilisation",
+    "hist.k.http": "HTTP", "hist.k.streamed": "Streamé", "hist.k.thinking": "Tokens de réflexion",
+    "hist.k.tools": "Outils", "hist.k.cycle": "tok/cycle", "hist.k.error": "Erreur", "hist.k.ua": "User-Agent",
+    "hist.yes": "oui", "hist.no": "non",
+    "charts.tps": "Débit (tokens/s)", "charts.active": "Requêtes actives", "charts.mem": "Mémoire (GB)",
+    "charts.kvhit": "KV hit rate (%)", "charts.gaps": "Gaps de décodage (ms)", "charts.ttft": "TTFT (ms)",
+    "charts.s_decode_cum": "décodage (cumulé)", "charts.s_decode_interval": "décodage (intervalle)",
+    "charts.s_active_total": "en vol", "charts.s_active_prefill": "prefill", "charts.s_active_decode": "décode",
+    "charts.s_mem_current": "actuelle", "charts.s_mem_peak": "pic", "charts.s_kv_alloc": "KV alloué",
+    "charts.s_hit_rate": "hit rate requêtes", "charts.s_token_hit_rate": "hit rate tokens",
+    "charts.s_gap_p50": "p50", "charts.s_gap_p95": "p95", "charts.s_gap_p99": "p99",
+    "charts.s_ttft_p50": "TTFT p50", "charts.s_ttft_p95": "TTFT p95", "charts.s_own_prefill_p50": "own prefill p50",
+    "charts.range_1h": "1 h", "charts.range_24h": "24 h", "charts.range_7d": "7 j",
+    "charts.range_30d": "30 j", "charts.range_all": "Tout",
+    "charts.zoom_in": "Zoom avant", "charts.zoom_out": "Zoom arrière",
+    "charts.zoom_reset": "Réinitialiser", "charts.zoom_reset_title": "Réinitialiser le zoom",
+    "charts.help": "Molette = zoom · glisser sur un graphique = sélectionner une plage · double-clic = réinitialiser. Le zoom est synchronisé sur les 6 graphiques.",
+    "charts.no_series_visible": "Aucune série affichée — cliquez sur une entrée de la légende",
+    "charts.no_points": "Pas de points dans la fenêtre",
+    "charts.full_range": "plage complète · {n} pts", "charts.show_all": "Tout afficher",
+    "charts.api_error": "Erreur API",
+    "charts.fullscreen": "Plein écran", "charts.exit_fullscreen": "Quitter le plein écran",
+    "cmp.dim_label": "Comparer par",
+    "cmp.dim.prompt_size": "Taille de prompt", "cmp.dim.dialect": "Protocole (dialecte)",
+    "cmp.dim.period": "Période (jour)", "cmp.dim.endpoint": "Endpoint",
+    "cmp.dim.stop_reason": "Stop reason", "cmp.dim.source": "Source d'enregistrement",
+    "cmp.note": "Splash ne sert qu'un seul modèle : la comparaison se fait par taille de prompt, protocole (Anthropic vs OpenAI), période, endpoint, stop reason ou source d'enregistrement.",
+    "cmp.col.group": "Groupe", "cmp.col.requests": "Requêtes",
+    "cmp.col.avg_tps": "t/s moyen", "cmp.col.min_tps": "t/s min", "cmp.col.max_tps": "t/s max",
+    "cmp.col.avg_ttft": "TTFT moyen", "cmp.col.avg_duration": "Durée moy.", "cmp.col.max_duration": "Durée max",
+    "cmp.col.avg_prompt": "Prompt moy.", "cmp.col.avg_completion": "Sortie moy.", "cmp.col.total_tokens": "Tokens totaux",
+  },
+  en: {
+    "nav.overview": "Overview", "nav.history": "History", "nav.charts": "Charts", "nav.compare": "Comparison",
+    "nav.label": "Views",
+    "login.subtitle": "Persistent access key (see ~/.splashdash/key).",
+    "login.placeholder": "Key", "login.button": "Sign in",
+    "login.invalid": "Invalid key.", "login.too_many": "Too many attempts, try again in 30 s.",
+    "header.logout": "Sign out",
+    "status.updated": "updated {time}", "status.api_error": "API error — {msg}", "status.unreachable": "unreachable",
+    "settings.title": "Settings", "settings.language": "Language",
+    "settings.lang_auto": "Default (browser)", "settings.language_hint": "\u201cDefault\u201d follows your browser language.",
+    "settings.rotate_label": "Rotate key on start", "settings.rotate_hint": "If enabled, a new key is generated on each restart and existing sessions are invalidated. Otherwise the key from ~/.splashdash/key is reused.", "settings.saved": "Saved.", "settings.save_error": "Could not save.",
+    "common.no_data": "No data", "common.load_error": "Failed to load — please try again.",
+    "unit.d": "d", "unit.h": "h", "unit.min": "min", "unit.s": "s",
+    "ov.period_label": "Period", "ov.note_all": "KPIs over the whole history", "ov.note_period": "KPIs over the selected period",
+    "ov.requests": "Requests", "ov.tokens_hint": "avg {inp} in · {out} out",
+    "ov.cur_tps": "Current throughput", "ov.cur_tps_hint": "cumulative: decode {decode} t/s · prefill {prefill} t/s",
+    "ov.avg_tps": "Average throughput", "ov.min_max": "min {min} · max {max}",
+    "ov.avg_ttft": "Average TTFT", "ov.ttft_hint": "time to first token",
+    "ov.avg_total": "Average duration", "ov.per_request": "per request",
+    "ov.offline": "Splash engine unreachable — live data is unavailable (history is still served).",
+    "ov.active": "Active requests", "ov.active_hint": "{n} in flight",
+    "ov.scheduler": "Scheduler", "ov.req_counts": "Engine totals",
+    "ov.engine": "Engine state", "ov.ready": "ready", "ov.not_ready": "not ready",
+    "ov.phase": "Phase", "ov.phase_idle": "idle", "ov.phase_prefill": "prefill", "ov.phase_decode": "decode", "ov.phase_mixed": "prefill + decode",
+    "ov.uptime": "Up since",
+    "ov.transport": "Transport", "ov.restarts": "restarts", "ov.recovering": "recovering", "ov.pending": "pending",
+    "ov.thermal": "Thermal", "ov.gpu_share": "GPU share", "ov.gpu_share_paused": "paused {ms}",
+    "ov.ttft_parts": "TTFT breakdown", "ov.ttft_parts_hint": "p50 / p95",
+    "ov.parts.own_prefill": "own prefill", "ov.parts.claim_wait": "claim wait", "ov.parts.decode": "decode",
+    "ov.parts.other_prefill": "other prefill", "ov.parts.unit_wait": "unit wait", "ov.parts.rest": "rest",
+    "ov.gaps": "Decode gaps", "ov.gap_p50": "p50", "ov.gap_p95": "p95", "ov.gap_p99": "p99",
+    "ov.itl": "Inter-token (ITL)", "ov.itl_hint": "p50 / p95",
+    "ov.kv": "KV cache", "ov.kv_hit": "Request hit rate", "ov.kv_token_hit": "Token hit rate",
+    "ov.kv_reused": "Reused tokens", "ov.kv_hit_tokens": "KV hit tokens", "ov.kv_alloc": "KV allocated", "ov.kv_pages": "Active pages",
+    "ov.memory": "Model memory", "ov.mem_peak": "Peak", "ov.mem_limit": "Limit", "ov.mem_headroom": "Headroom",
+    "ov.gpu": "GPU", "ov.gpu_unavailable": "unavailable", "ov.gpu_hint": "Device Utilization",
+    "ov.ram": "System RAM", "ov.free": "{n} GB free",
+    "hist.period_title": "Period", "hist.period_all": "All", "hist.period_7d": "7 days", "hist.period_30d": "30 days",
+    "hist.dialect": "Protocol", "hist.all_dialects": "All protocols",
+    "hist.search_placeholder": "Search…",
+    "hist.pager_info": "{start}–{end} of {total}", "hist.limit_label": "Rows per page",
+    "hist.prev": "Previous", "hist.next": "Next", "hist.empty": "No requests", "hist.expand": "Request details",
+    "hist.col.time": "Time", "hist.col.endpoint": "Endpoint", "hist.col.tokens_in": "Tokens in",
+    "hist.col.tokens_out": "Tokens out", "hist.col.ttft": "TTFT", "hist.col.duration": "Duration",
+    "hist.col.tps": "t/s", "hist.col.stop": "Stop",
+    "hist.detail_prompt": "Prompt", "hist.detail_response": "Response", "hist.detail.ttft_parts": "TTFT breakdown",
+    "hist.k.reqid": "Request ID", "hist.k.model": "Model", "hist.k.source": "Source", "hist.k.dialect": "Dialect",
+    "hist.k.cached": "Cached tokens", "hist.k.effort": "Effort", "hist.k.reuse": "Reuse ended",
+    "hist.k.http": "HTTP", "hist.k.streamed": "Streamed", "hist.k.thinking": "Thinking tokens",
+    "hist.k.tools": "Tools", "hist.k.cycle": "tok/cycle", "hist.k.error": "Error", "hist.k.ua": "User-Agent",
+    "hist.yes": "yes", "hist.no": "no",
+    "charts.tps": "Throughput (tokens/s)", "charts.active": "Active requests", "charts.mem": "Memory (GB)",
+    "charts.kvhit": "KV hit rate (%)", "charts.gaps": "Decode gaps (ms)", "charts.ttft": "TTFT (ms)",
+    "charts.s_decode_cum": "decode (cumulative)", "charts.s_decode_interval": "decode (interval)",
+    "charts.s_active_total": "in flight", "charts.s_active_prefill": "prefill", "charts.s_active_decode": "decode",
+    "charts.s_mem_current": "current", "charts.s_mem_peak": "peak", "charts.s_kv_alloc": "KV allocated",
+    "charts.s_hit_rate": "request hit rate", "charts.s_token_hit_rate": "token hit rate",
+    "charts.s_gap_p50": "p50", "charts.s_gap_p95": "p95", "charts.s_gap_p99": "p99",
+    "charts.s_ttft_p50": "TTFT p50", "charts.s_ttft_p95": "TTFT p95", "charts.s_own_prefill_p50": "own prefill p50",
+    "charts.range_1h": "1 h", "charts.range_24h": "24 h", "charts.range_7d": "7 d",
+    "charts.range_30d": "30 d", "charts.range_all": "All",
+    "charts.zoom_in": "Zoom in", "charts.zoom_out": "Zoom out",
+    "charts.zoom_reset": "Reset", "charts.zoom_reset_title": "Reset zoom",
+    "charts.help": "Wheel = zoom · drag on a chart = select a range · double-click = reset. Zoom is synchronized across the 6 charts.",
+    "charts.no_series_visible": "No series shown — click a legend entry",
+    "charts.no_points": "No points in this window",
+    "charts.full_range": "full range · {n} pts", "charts.show_all": "Show all",
+    "charts.api_error": "API error",
+    "charts.fullscreen": "Full screen", "charts.exit_fullscreen": "Exit full screen",
+    "cmp.dim_label": "Compare by",
+    "cmp.dim.prompt_size": "Prompt size", "cmp.dim.dialect": "Protocol (dialect)",
+    "cmp.dim.period": "Period (day)", "cmp.dim.endpoint": "Endpoint",
+    "cmp.dim.stop_reason": "Stop reason", "cmp.dim.source": "Recording source",
+    "cmp.note": "Splash serves a single model: the comparison is by prompt size, protocol (Anthropic vs OpenAI), period, endpoint, stop reason or recording source.",
+    "cmp.col.group": "Group", "cmp.col.requests": "Requests",
+    "cmp.col.avg_tps": "Avg t/s", "cmp.col.min_tps": "Min t/s", "cmp.col.max_tps": "Max t/s",
+    "cmp.col.avg_ttft": "Avg TTFT", "cmp.col.avg_duration": "Avg duration", "cmp.col.max_duration": "Max duration",
+    "cmp.col.avg_prompt": "Avg prompt", "cmp.col.avg_completion": "Avg output", "cmp.col.total_tokens": "Total tokens",
+  },
+  es: {
+    "nav.overview": "Vista general", "nav.history": "Historial", "nav.charts": "Gráficos", "nav.compare": "Comparativa",
+    "nav.label": "Vistas",
+    "login.subtitle": "Clave de acceso persistente (ver ~/.splashdash/key).",
+    "login.placeholder": "Clave", "login.button": "Iniciar sesión",
+    "login.invalid": "Clave no válida.", "login.too_many": "Demasiados intentos, inténtelo de nuevo en 30 s.",
+    "header.logout": "Cerrar sesión",
+    "status.updated": "actualizado {time}", "status.api_error": "error de API — {msg}", "status.unreachable": "inalcanzable",
+    "settings.title": "Ajustes", "settings.language": "Idioma",
+    "settings.lang_auto": "Predeterminado (navegador)", "settings.language_hint": "« Predeterminado » sigue el idioma del navegador.",
+    "settings.rotate_label": "Rotación de la clave al inicio", "settings.rotate_hint": "Si está activado, se genera una clave nueva en cada reinicio y las sesiones existentes se invalidan. De lo contrario, se reutiliza la clave de ~/.splashdash/key.", "settings.saved": "Guardado.", "settings.save_error": "No se pudo guardar.",
+    "common.no_data": "Sin datos", "common.load_error": "Error al cargar — inténtalo de nuevo.",
+    "unit.d": "d", "unit.h": "h", "unit.min": "min", "unit.s": "s",
+    "ov.period_label": "Periodo", "ov.note_all": "KPI de todo el historial", "ov.note_period": "KPI del periodo seleccionado",
+    "ov.requests": "Solicitudes", "ov.tokens_hint": "med. {inp} in · {out} out",
+    "ov.cur_tps": "Rendimiento actual", "ov.cur_tps_hint": "acumulado: decodificación {decode} t/s · prefill {prefill} t/s",
+    "ov.avg_tps": "Rendimiento medio", "ov.min_max": "mín. {min} · máx. {max}",
+    "ov.avg_ttft": "TTFT medio", "ov.ttft_hint": "tiempo hasta el primer token",
+    "ov.avg_total": "Duración media", "ov.per_request": "por solicitud",
+    "ov.offline": "Motor Splash inaccesible — los datos en vivo no están disponibles (el historial sigue disponible).",
+    "ov.active": "Solicitudes activas", "ov.active_hint": "{n} en curso",
+    "ov.scheduler": "Planificador", "ov.req_counts": "Totales del motor",
+    "ov.engine": "Estado del motor", "ov.ready": "listo", "ov.not_ready": "no listo",
+    "ov.phase": "Fase", "ov.phase_idle": "inactivo", "ov.phase_prefill": "prefill", "ov.phase_decode": "decodificación", "ov.phase_mixed": "prefill + decodificación",
+    "ov.uptime": "En servicio desde",
+    "ov.transport": "Transporte", "ov.restarts": "reinicios", "ov.recovering": "recuperación", "ov.pending": "pendiente",
+    "ov.thermal": "Térmico", "ov.gpu_share": "Cuota GPU", "ov.gpu_share_paused": "pausado {ms}",
+    "ov.ttft_parts": "Desglose del TTFT", "ov.ttft_parts_hint": "p50 / p95",
+    "ov.parts.own_prefill": "prefill propio", "ov.parts.claim_wait": "espera claim", "ov.parts.decode": "decodificación",
+    "ov.parts.other_prefill": "prefill ajenos", "ov.parts.unit_wait": "espera unidad", "ov.parts.rest": "resto",
+    "ov.gaps": "Gaps de decodificación", "ov.gap_p50": "p50", "ov.gap_p95": "p95", "ov.gap_p99": "p99",
+    "ov.itl": "Inter-token (ITL)", "ov.itl_hint": "p50 / p95",
+    "ov.kv": "KV cache", "ov.kv_hit": "Hit rate solicitudes", "ov.kv_token_hit": "Hit rate tokens",
+    "ov.kv_reused": "Tokens reutilizados", "ov.kv_hit_tokens": "Tokens KV acertados", "ov.kv_alloc": "KV asignado", "ov.kv_pages": "Páginas activas",
+    "ov.memory": "Memoria del modelo", "ov.mem_peak": "Pico", "ov.mem_limit": "Límite", "ov.mem_headroom": "Margen",
+    "ov.gpu": "GPU", "ov.gpu_unavailable": "no disponible", "ov.gpu_hint": "Device Utilization",
+    "ov.ram": "RAM del sistema", "ov.free": "{n} GB libres",
+    "hist.period_title": "Periodo", "hist.period_all": "Todo", "hist.period_7d": "7 días", "hist.period_30d": "30 días",
+    "hist.dialect": "Protocolo", "hist.all_dialects": "Todos los protocolos",
+    "hist.search_placeholder": "Buscar…",
+    "hist.pager_info": "{start}–{end} de {total}", "hist.limit_label": "Filas por página",
+    "hist.prev": "Anterior", "hist.next": "Siguiente", "hist.empty": "Ninguna solicitud", "hist.expand": "Detalles de la solicitud",
+    "hist.col.time": "Hora", "hist.col.endpoint": "Endpoint", "hist.col.tokens_in": "Tokens in",
+    "hist.col.tokens_out": "Tokens out", "hist.col.ttft": "TTFT", "hist.col.duration": "Duración",
+    "hist.col.tps": "t/s", "hist.col.stop": "Stop",
+    "hist.detail_prompt": "Prompt", "hist.detail_response": "Respuesta", "hist.detail.ttft_parts": "Desglose del TTFT",
+    "hist.k.reqid": "ID solicitud", "hist.k.model": "Modelo", "hist.k.source": "Origen", "hist.k.dialect": "Dialecto",
+    "hist.k.cached": "Tokens en caché", "hist.k.effort": "Esfuerzo", "hist.k.reuse": "Fin de reutilización",
+    "hist.k.http": "HTTP", "hist.k.streamed": "Streaming", "hist.k.thinking": "Tokens de razonamiento",
+    "hist.k.tools": "Herramientas", "hist.k.cycle": "tok/ciclo", "hist.k.error": "Error", "hist.k.ua": "User-Agent",
+    "hist.yes": "sí", "hist.no": "no",
+    "charts.tps": "Rendimiento (tokens/s)", "charts.active": "Solicitudes activas", "charts.mem": "Memoria (GB)",
+    "charts.kvhit": "KV hit rate (%)", "charts.gaps": "Gaps de decodificación (ms)", "charts.ttft": "TTFT (ms)",
+    "charts.s_decode_cum": "decodificación (acumulado)", "charts.s_decode_interval": "decodificación (intervalo)",
+    "charts.s_active_total": "en curso", "charts.s_active_prefill": "prefill", "charts.s_active_decode": "decodificación",
+    "charts.s_mem_current": "actual", "charts.s_mem_peak": "pico", "charts.s_kv_alloc": "KV asignado",
+    "charts.s_hit_rate": "hit rate solicitudes", "charts.s_token_hit_rate": "hit rate tokens",
+    "charts.s_gap_p50": "p50", "charts.s_gap_p95": "p95", "charts.s_gap_p99": "p99",
+    "charts.s_ttft_p50": "TTFT p50", "charts.s_ttft_p95": "TTFT p95", "charts.s_own_prefill_p50": "own prefill p50",
+    "charts.range_1h": "1 h", "charts.range_24h": "24 h", "charts.range_7d": "7 d",
+    "charts.range_30d": "30 d", "charts.range_all": "Todo",
+    "charts.zoom_in": "Acercar", "charts.zoom_out": "Alejar",
+    "charts.zoom_reset": "Restablecer", "charts.zoom_reset_title": "Restablecer zoom",
+    "charts.help": "Rueda = zoom · arrastre sobre un gráfico = seleccionar un intervalo · doble clic = restablecer. El zoom está sincronizado en los 6 gráficos.",
+    "charts.no_series_visible": "Ninguna serie visible — haga clic en una entrada de la leyenda",
+    "charts.no_points": "Sin puntos en esta ventana",
+    "charts.full_range": "rango completo · {n} pts", "charts.show_all": "Mostrar todo",
+    "charts.api_error": "Error de API",
+    "charts.fullscreen": "Pantalla completa", "charts.exit_fullscreen": "Salir de pantalla completa",
+    "cmp.dim_label": "Comparar por",
+    "cmp.dim.prompt_size": "Tamaño del prompt", "cmp.dim.dialect": "Protocolo (dialecto)",
+    "cmp.dim.period": "Periodo (día)", "cmp.dim.endpoint": "Endpoint",
+    "cmp.dim.stop_reason": "Stop reason", "cmp.dim.source": "Origen del registro",
+    "cmp.note": "Splash sirve un solo modelo: la comparación se hace por tamaño de prompt, protocolo (Anthropic vs OpenAI), periodo, endpoint, stop reason u origen del registro.",
+    "cmp.col.group": "Grupo", "cmp.col.requests": "Solicitudes",
+    "cmp.col.avg_tps": "t/s medio", "cmp.col.min_tps": "t/s mín.", "cmp.col.max_tps": "t/s máx.",
+    "cmp.col.avg_ttft": "TTFT medio", "cmp.col.avg_duration": "Duración media", "cmp.col.max_duration": "Duración máx.",
+    "cmp.col.avg_prompt": "Prompt medio", "cmp.col.avg_completion": "Salida media", "cmp.col.total_tokens": "Tokens totales",
+  },
+  it: {
+    "nav.overview": "Panoramica", "nav.history": "Cronologia", "nav.charts": "Grafici", "nav.compare": "Confronto",
+    "nav.label": "Viste",
+    "login.subtitle": "Chiave di accesso persistente (vedi ~/.splashdash/key).",
+    "login.placeholder": "Chiave", "login.button": "Accedi",
+    "login.invalid": "Chiave non valida.", "login.too_many": "Troppi tentativi, riprovare tra 30 s.",
+    "header.logout": "Esci",
+    "status.updated": "aggiornato {time}", "status.api_error": "errore API — {msg}", "status.unreachable": "irraggiungibile",
+    "settings.title": "Impostazioni", "settings.language": "Lingua",
+    "settings.lang_auto": "Predefinito (browser)", "settings.language_hint": "« Predefinito » segue la lingua del browser.",
+    "settings.rotate_label": "Rotazione della chiave all\u2019avvio", "settings.rotate_hint": "Se abilitata, a ogni riavvio viene generata una nuova chiave e le sessioni esistenti vengono invalidate. Altrimenti viene riutilizzata la chiave di ~/.splashdash/key.", "settings.saved": "Salvato.", "settings.save_error": "Salvataggio non riuscito.",
+    "common.no_data": "Nessun dato", "common.load_error": "Errore di caricamento — riprova.",
+    "unit.d": "g", "unit.h": "h", "unit.min": "min", "unit.s": "s",
+    "ov.period_label": "Periodo", "ov.note_all": "KPI su tutta la cronologia", "ov.note_period": "KPI sul periodo selezionato",
+    "ov.requests": "Richieste", "ov.tokens_hint": "med. {inp} in · {out} out",
+    "ov.cur_tps": "Throughput attuale", "ov.cur_tps_hint": "cumulato: decodifica {decode} t/s · prefill {prefill} t/s",
+    "ov.avg_tps": "Throughput medio", "ov.min_max": "min {min} · max {max}",
+    "ov.avg_ttft": "TTFT medio", "ov.ttft_hint": "tempo al primo token",
+    "ov.avg_total": "Durata media", "ov.per_request": "per richiesta",
+    "ov.offline": "Motore Splash irraggiungibile — i dati live non sono disponibili (la cronologia resta disponibile).",
+    "ov.active": "Richieste attive", "ov.active_hint": "{n} in corso",
+    "ov.scheduler": "Scheduler", "ov.req_counts": "Totali del motore",
+    "ov.engine": "Stato del motore", "ov.ready": "pronto", "ov.not_ready": "non pronto",
+    "ov.phase": "Fase", "ov.phase_idle": "inattivo", "ov.phase_prefill": "prefill", "ov.phase_decode": "decodifica", "ov.phase_mixed": "prefill + decodifica",
+    "ov.uptime": "In servizio da",
+    "ov.transport": "Trasporto", "ov.restarts": "riavvii", "ov.recovering": "recupero", "ov.pending": "in attesa",
+    "ov.thermal": "Termico", "ov.gpu_share": "Quota GPU", "ov.gpu_share_paused": "in pausa {ms}",
+    "ov.ttft_parts": "Scomposizione TTFT", "ov.ttft_parts_hint": "p50 / p95",
+    "ov.parts.own_prefill": "prefill proprio", "ov.parts.claim_wait": "attesa claim", "ov.parts.decode": "decodifica",
+    "ov.parts.other_prefill": "prefill altrui", "ov.parts.unit_wait": "attesa unità", "ov.parts.rest": "resto",
+    "ov.gaps": "Gap di decodifica", "ov.gap_p50": "p50", "ov.gap_p95": "p95", "ov.gap_p99": "p99",
+    "ov.itl": "Inter-token (ITL)", "ov.itl_hint": "p50 / p95",
+    "ov.kv": "KV cache", "ov.kv_hit": "Hit rate richieste", "ov.kv_token_hit": "Hit rate token",
+    "ov.kv_reused": "Token riutilizzati", "ov.kv_hit_tokens": "Token KV colpiti", "ov.kv_alloc": "KV allocato", "ov.kv_pages": "Pagine attive",
+    "ov.memory": "Memoria del modello", "ov.mem_peak": "Picco", "ov.mem_limit": "Limite", "ov.mem_headroom": "Margine",
+    "ov.gpu": "GPU", "ov.gpu_unavailable": "non disponibile", "ov.gpu_hint": "Device Utilization",
+    "ov.ram": "RAM di sistema", "ov.free": "{n} GB liberi",
+    "hist.period_title": "Periodo", "hist.period_all": "Tutto", "hist.period_7d": "7 giorni", "hist.period_30d": "30 giorni",
+    "hist.dialect": "Protocollo", "hist.all_dialects": "Tutti i protocolli",
+    "hist.search_placeholder": "Cerca…",
+    "hist.pager_info": "{start}–{end} di {total}", "hist.limit_label": "Righe per pagina",
+    "hist.prev": "Precedente", "hist.next": "Successivo", "hist.empty": "Nessuna richiesta", "hist.expand": "Dettagli della richiesta",
+    "hist.col.time": "Ora", "hist.col.endpoint": "Endpoint", "hist.col.tokens_in": "Token in",
+    "hist.col.tokens_out": "Token out", "hist.col.ttft": "TTFT", "hist.col.duration": "Durata",
+    "hist.col.tps": "t/s", "hist.col.stop": "Stop",
+    "hist.detail_prompt": "Prompt", "hist.detail_response": "Risposta", "hist.detail.ttft_parts": "Scomposizione TTFT",
+    "hist.k.reqid": "ID richiesta", "hist.k.model": "Modello", "hist.k.source": "Origine", "hist.k.dialect": "Dialetto",
+    "hist.k.cached": "Token in cache", "hist.k.effort": "Effort", "hist.k.reuse": "Fine riutilizzo",
+    "hist.k.http": "HTTP", "hist.k.streamed": "Streaming", "hist.k.thinking": "Token di ragionamento",
+    "hist.k.tools": "Strumenti", "hist.k.cycle": "tok/ciclo", "hist.k.error": "Errore", "hist.k.ua": "User-Agent",
+    "hist.yes": "sì", "hist.no": "no",
+    "charts.tps": "Throughput (token/s)", "charts.active": "Richieste attive", "charts.mem": "Memoria (GB)",
+    "charts.kvhit": "KV hit rate (%)", "charts.gaps": "Gap di decodifica (ms)", "charts.ttft": "TTFT (ms)",
+    "charts.s_decode_cum": "decodifica (cumulato)", "charts.s_decode_interval": "decodifica (intervallo)",
+    "charts.s_active_total": "in corso", "charts.s_active_prefill": "prefill", "charts.s_active_decode": "decodifica",
+    "charts.s_mem_current": "attuale", "charts.s_mem_peak": "picco", "charts.s_kv_alloc": "KV allocato",
+    "charts.s_hit_rate": "hit rate richieste", "charts.s_token_hit_rate": "hit rate token",
+    "charts.s_gap_p50": "p50", "charts.s_gap_p95": "p95", "charts.s_gap_p99": "p99",
+    "charts.s_ttft_p50": "TTFT p50", "charts.s_ttft_p95": "TTFT p95", "charts.s_own_prefill_p50": "own prefill p50",
+    "charts.range_1h": "1 h", "charts.range_24h": "24 h", "charts.range_7d": "7 g",
+    "charts.range_30d": "30 g", "charts.range_all": "Tutto",
+    "charts.zoom_in": "Zoom avanti", "charts.zoom_out": "Zoom indietro",
+    "charts.zoom_reset": "Ripristina", "charts.zoom_reset_title": "Ripristina zoom",
+    "charts.help": "Rotella = zoom · trascina su un grafico = seleziona un intervallo · doppio clic = ripristina. Lo zoom è sincronizzato sui 6 grafici.",
+    "charts.no_series_visible": "Nessuna serie visualizzata — fai clic su una voce della legenda",
+    "charts.no_points": "Nessun punto in questa finestra",
+    "charts.full_range": "intervallo completo · {n} pts", "charts.show_all": "Mostra tutto",
+    "charts.api_error": "Errore API",
+    "charts.fullscreen": "Schermo intero", "charts.exit_fullscreen": "Esci dallo schermo intero",
+    "cmp.dim_label": "Confronta per",
+    "cmp.dim.prompt_size": "Dimensione del prompt", "cmp.dim.dialect": "Protocollo (dialetto)",
+    "cmp.dim.period": "Periodo (giorno)", "cmp.dim.endpoint": "Endpoint",
+    "cmp.dim.stop_reason": "Stop reason", "cmp.dim.source": "Origine della registrazione",
+    "cmp.note": "Splash serve un solo modello: il confronto è per dimensione del prompt, protocollo (Anthropic vs OpenAI), periodo, endpoint, stop reason o origine della registrazione.",
+    "cmp.col.group": "Gruppo", "cmp.col.requests": "Richieste",
+    "cmp.col.avg_tps": "t/s medio", "cmp.col.min_tps": "t/s min", "cmp.col.max_tps": "t/s max",
+    "cmp.col.avg_ttft": "TTFT medio", "cmp.col.avg_duration": "Durata media", "cmp.col.max_duration": "Durata max",
+    "cmp.col.avg_prompt": "Prompt medio", "cmp.col.avg_completion": "Output medio", "cmp.col.total_tokens": "Token totali",
+  },
+  de: {
+    "nav.overview": "Übersicht", "nav.history": "Verlauf", "nav.charts": "Diagramme", "nav.compare": "Vergleich",
+    "nav.label": "Ansichten",
+    "login.subtitle": "Persistenter Zugriffsschlüssel (siehe ~/.splashdash/key).",
+    "login.placeholder": "Schlüssel", "login.button": "Anmelden",
+    "login.invalid": "Ungültiger Schlüssel.", "login.too_many": "Zu viele Versuche, bitte in 30 s erneut versuchen.",
+    "header.logout": "Abmelden",
+    "status.updated": "aktualisiert {time}", "status.api_error": "API-Fehler — {msg}", "status.unreachable": "nicht erreichbar",
+    "settings.title": "Einstellungen", "settings.language": "Sprache",
+    "settings.lang_auto": "Standard (Browser)", "settings.language_hint": "„Standard“ folgt der Browser-Sprache.",
+    "settings.rotate_label": "Schlüssel beim Start rotieren", "settings.rotate_hint": "Wenn aktiviert, wird bei jedem Neustart ein neuer Schlüssel erzeugt und bestehende Sitzungen werden ungültig. Andernfalls wird der Schlüssel aus ~/.splashdash/key wiederverwendet.", "settings.saved": "Gespeichert.", "settings.save_error": "Konnte nicht gespeichert werden.",
+    "common.no_data": "Keine Daten", "common.load_error": "Fehler beim Laden — bitte erneut versuchen.",
+    "unit.d": "T", "unit.h": "h", "unit.min": "min", "unit.s": "s",
+    "ov.period_label": "Zeitraum", "ov.note_all": "KPIs über den gesamten Verlauf", "ov.note_period": "KPIs über den gewählten Zeitraum",
+    "ov.requests": "Anfragen", "ov.tokens_hint": "Ø {inp} in · {out} out",
+    "ov.cur_tps": "Aktueller Durchsatz", "ov.cur_tps_hint": "kumuliert: Dekodierung {decode} t/s · Prefill {prefill} t/s",
+    "ov.avg_tps": "Durchschnittlicher Durchsatz", "ov.min_max": "min {min} · max {max}",
+    "ov.avg_ttft": "Durchschnittliches TTFT", "ov.ttft_hint": "Zeit bis zum ersten Token",
+    "ov.avg_total": "Durchschnittliche Dauer", "ov.per_request": "pro Anfrage",
+    "ov.offline": "Splash-Engine nicht erreichbar — Live-Daten sind nicht verfügbar (Verlauf wird weiter geliefert).",
+    "ov.active": "Aktive Anfragen", "ov.active_hint": "{n} in Bearbeitung",
+    "ov.scheduler": "Scheduler", "ov.req_counts": "Engine-Summen",
+    "ov.engine": "Engine-Zustand", "ov.ready": "bereit", "ov.not_ready": "nicht bereit",
+    "ov.phase": "Phase", "ov.phase_idle": "inaktiv", "ov.phase_prefill": "Prefill", "ov.phase_decode": "Dekodierung", "ov.phase_mixed": "Prefill + Dekodierung",
+    "ov.uptime": "In Betrieb seit",
+    "ov.transport": "Transport", "ov.restarts": "Neustarts", "ov.recovering": "Wiederherstellung", "ov.pending": "ausstehend",
+    "ov.thermal": "Thermik", "ov.gpu_share": "GPU-Anteil", "ov.gpu_share_paused": "pausiert {ms}",
+    "ov.ttft_parts": "TTFT-Aufschlüsselung", "ov.ttft_parts_hint": "p50 / p95",
+    "ov.parts.own_prefill": "eigener Prefill", "ov.parts.claim_wait": "Claim-Wartezeit", "ov.parts.decode": "Dekodierung",
+    "ov.parts.other_prefill": "fremder Prefill", "ov.parts.unit_wait": "Unit-Wartezeit", "ov.parts.rest": "Rest",
+    "ov.gaps": "Dekodierungs-Gaps", "ov.gap_p50": "p50", "ov.gap_p95": "p95", "ov.gap_p99": "p99",
+    "ov.itl": "Inter-Token (ITL)", "ov.itl_hint": "p50 / p95",
+    "ov.kv": "KV-Cache", "ov.kv_hit": "Hit-Rate Anfragen", "ov.kv_token_hit": "Hit-Rate Tokens",
+    "ov.kv_reused": "Wiederverwendete Tokens", "ov.kv_hit_tokens": "KV-Hit-Tokens", "ov.kv_alloc": "KV belegt", "ov.kv_pages": "Aktive Seiten",
+    "ov.memory": "Modellspeicher", "ov.mem_peak": "Spitze", "ov.mem_limit": "Limit", "ov.mem_headroom": "Reserve",
+    "ov.gpu": "GPU", "ov.gpu_unavailable": "nicht verfügbar", "ov.gpu_hint": "Device Utilization",
+    "ov.ram": "System-RAM", "ov.free": "{n} GB frei",
+    "hist.period_title": "Zeitraum", "hist.period_all": "Alle", "hist.period_7d": "7 Tage", "hist.period_30d": "30 Tage",
+    "hist.dialect": "Protokoll", "hist.all_dialects": "Alle Protokolle",
+    "hist.search_placeholder": "Suchen…",
+    "hist.pager_info": "{start}–{end} von {total}", "hist.limit_label": "Zeilen pro Seite",
+    "hist.prev": "Zurück", "hist.next": "Weiter", "hist.empty": "Keine Anfragen", "hist.expand": "Anfragedetails",
+    "hist.col.time": "Zeit", "hist.col.endpoint": "Endpoint", "hist.col.tokens_in": "Tokens in",
+    "hist.col.tokens_out": "Tokens out", "hist.col.ttft": "TTFT", "hist.col.duration": "Dauer",
+    "hist.col.tps": "t/s", "hist.col.stop": "Stop",
+    "hist.detail_prompt": "Prompt", "hist.detail_response": "Antwort", "hist.detail.ttft_parts": "TTFT-Aufschlüsselung",
+    "hist.k.reqid": "Anfrage-ID", "hist.k.model": "Modell", "hist.k.source": "Quelle", "hist.k.dialect": "Dialekt",
+    "hist.k.cached": "Gecachte Tokens", "hist.k.effort": "Effort", "hist.k.reuse": "Reuse-Ende",
+    "hist.k.http": "HTTP", "hist.k.streamed": "Gestreamt", "hist.k.thinking": "Denk-Tokens",
+    "hist.k.tools": "Tools", "hist.k.cycle": "tok/Zyklus", "hist.k.error": "Fehler", "hist.k.ua": "User-Agent",
+    "hist.yes": "ja", "hist.no": "nein",
+    "charts.tps": "Durchsatz (Tokens/s)", "charts.active": "Aktive Anfragen", "charts.mem": "Speicher (GB)",
+    "charts.kvhit": "KV Hit-Rate (%)", "charts.gaps": "Dekodierungs-Gaps (ms)", "charts.ttft": "TTFT (ms)",
+    "charts.s_decode_cum": "Dekodierung (kumuliert)", "charts.s_decode_interval": "Dekodierung (Intervall)",
+    "charts.s_active_total": "in Bearbeitung", "charts.s_active_prefill": "Prefill", "charts.s_active_decode": "Dekodierung",
+    "charts.s_mem_current": "aktuell", "charts.s_mem_peak": "Spitze", "charts.s_kv_alloc": "KV belegt",
+    "charts.s_hit_rate": "Hit-Rate Anfragen", "charts.s_token_hit_rate": "Hit-Rate Tokens",
+    "charts.s_gap_p50": "p50", "charts.s_gap_p95": "p95", "charts.s_gap_p99": "p99",
+    "charts.s_ttft_p50": "TTFT p50", "charts.s_ttft_p95": "TTFT p95", "charts.s_own_prefill_p50": "own prefill p50",
+    "charts.range_1h": "1 h", "charts.range_24h": "24 h", "charts.range_7d": "7 T",
+    "charts.range_30d": "30 T", "charts.range_all": "Alle",
+    "charts.zoom_in": "Zoom hinein", "charts.zoom_out": "Zoom heraus",
+    "charts.zoom_reset": "Zurücksetzen", "charts.zoom_reset_title": "Zoom zurücksetzen",
+    "charts.help": "Mausrad = Zoom · Ziehen auf einem Diagramm = Bereich auswählen · Doppelklick = zurücksetzen. Der Zoom ist über alle 6 Diagramme synchronisiert.",
+    "charts.no_series_visible": "Keine Serie angezeigt — klicken Sie auf einen Eintrag in der Legende",
+    "charts.no_points": "Keine Punkte in diesem Fenster",
+    "charts.full_range": "gesamter Bereich · {n} pts", "charts.show_all": "Alle anzeigen",
+    "charts.api_error": "API-Fehler",
+    "charts.fullscreen": "Vollbild", "charts.exit_fullscreen": "Vollbild beenden",
+    "cmp.dim_label": "Vergleichen nach",
+    "cmp.dim.prompt_size": "Prompt-Größe", "cmp.dim.dialect": "Protokoll (Dialekt)",
+    "cmp.dim.period": "Zeitraum (Tag)", "cmp.dim.endpoint": "Endpoint",
+    "cmp.dim.stop_reason": "Stop-Reason", "cmp.dim.source": "Aufzeichnungsquelle",
+    "cmp.note": "Splash bedient nur ein Modell: der Vergleich erfolgt nach Prompt-Größe, Protokoll (Anthropic vs OpenAI), Zeitraum, Endpoint, Stop-Reason oder Aufzeichnungsquelle.",
+    "cmp.col.group": "Gruppe", "cmp.col.requests": "Anfragen",
+    "cmp.col.avg_tps": "Ø t/s", "cmp.col.min_tps": "Min. t/s", "cmp.col.max_tps": "Max. t/s",
+    "cmp.col.avg_ttft": "Ø TTFT", "cmp.col.avg_duration": "Ø Dauer", "cmp.col.max_duration": "Max. Dauer",
+    "cmp.col.avg_prompt": "Ø Prompt", "cmp.col.avg_completion": "Ø Ausgabe", "cmp.col.total_tokens": "Tokens gesamt",
+  },
+};
+const I18N_LANGS = ["fr", "en", "es", "it", "de"];
+const I18N_LOCALES = { fr: "fr-FR", en: "en-US", es: "es-ES", it: "it-IT", de: "de-DE" };
+const LANG_STORAGE_KEY = "splashdash.lang";
+let currentLang = "auto";
+try {
+  const saved = localStorage.getItem(LANG_STORAGE_KEY);
+  if (saved === "auto" || I18N_LANGS.includes(saved)) currentLang = saved;
+} catch (_) {}
+function resolveLang() {
+  if (currentLang !== "auto") return currentLang;
+  const b = String(navigator.language || "").slice(0, 2).toLowerCase();
+  return I18N_LANGS.includes(b) ? b : "fr";
+}
+function localeForLang() { return I18N_LOCALES[resolveLang()] || "fr-FR"; }
+function t(key, params) {
+  const dict = I18N[resolveLang()] || I18N.fr;
+  let s = dict[key] != null ? dict[key] : I18N.fr[key];
+  if (s == null) return key;
+  if (params) for (const k of Object.keys(params)) s = s.replaceAll("{" + k + "}", String(params[k]));
+  return s;
+}
+function applyI18n() {
+  document.documentElement.lang = resolveLang();
+  document.querySelectorAll("[data-i18n]").forEach(el => { el.textContent = t(el.dataset.i18n); });
+  document.querySelectorAll("[data-i18n-placeholder]").forEach(el => { el.placeholder = t(el.dataset.i18nPlaceholder); });
+  document.querySelectorAll("[data-i18n-label]").forEach(el => { el.setAttribute("aria-label", t(el.dataset.i18nLabel)); });
+  const sel = document.getElementById("set-lang");
+  if (sel && sel.value !== currentLang) sel.value = currentLang;
+}
+function setLanguage(value) {
+  if (value !== "auto" && !I18N_LANGS.includes(value)) return;
+  currentLang = value;
+  try { localStorage.setItem(LANG_STORAGE_KEY, value); } catch (_) {}
+  applyI18n();
+  // Re-render la vue courante (les rendus lisent t() à chaque fois).
+  lastOverviewHtml = null;
+  ({ overview: renderOverview, history: renderHistory, charts: renderCharts, compare: renderCompare })[currentView]();
+}
+function toggleSettingsPanel(force) {
+  const panel = document.getElementById("settings-panel");
+  const btn = document.getElementById("settings-btn");
+  if (!panel || !btn) return;
+  const open = typeof force === "boolean" ? force : panel.hidden;
+  panel.hidden = !open;
+  btn.setAttribute("aria-expanded", String(open));
+}
+document.getElementById("settings-btn").addEventListener("click", (ev) => {
+  ev.stopPropagation();
+  toggleSettingsPanel();
+});
+document.getElementById("set-lang").addEventListener("change", (ev) => setLanguage(ev.target.value));
+
+async function loadRotateSetting() {
+  try {
+    const data = await api("/api/settings");
+    document.getElementById("set-rotate").checked = !!data.rotate_on_start;
+  } catch (_) { /* overlay login géré par api() ; on garde l'état affiché */ }
+}
+document.getElementById("set-rotate").addEventListener("change", async (ev) => {
+  const cb = ev.target, feedback = document.getElementById("set-rotate-feedback");
+  const previous = !cb.checked;
+  try {
+    const r = await fetch(API + "/api/settings", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ rotate_on_start: cb.checked }),
+    });
+    if (!r.ok) throw new Error("POST /api/settings " + r.status);
+    feedback.textContent = t("settings.saved");
+  } catch (_) {
+    cb.checked = previous;
+    feedback.textContent = t("settings.save_error");
+  }
+});
+loadRotateSetting();
+document.addEventListener("click", (ev) => {
+  const panel = document.getElementById("settings-panel");
+  if (panel && !panel.hidden && !ev.target.closest(".settings-wrap")) toggleSettingsPanel(false);
+});
+document.addEventListener("keydown", (ev) => {
+  if (ev.key === "Escape") {
+    if (typeof chartFullscreen !== "undefined" && chartFullscreen) { chartExitFullscreen(); return; }
+    toggleSettingsPanel(false);
+  }
+});
+applyI18n();
+
+// Vrai quand l'overlay de login est affiché (401, logout) : l'auto-refresh est coupé et ne
+// doit ni re-focus() le champ clé pendant la saisie ni relancer de requête 401.
+let loginOverlayShown = false;
+
+async function api(path) {
+  const r = await fetch(API + path);
+  if (r.status === 401) {
+    showLoginOverlay();
+    throw new Error("api 401");
+  }
+  if (!r.ok) throw new Error("api " + r.status);
+  return r.json();
+}
+
+function showLoginOverlay(message) {
+  const overlay = document.getElementById("login-overlay");
+  const err = document.getElementById("login-error");
+  // Sans message (logout, 401 d'un tick) : on efface l'ancien message d'erreur.
+  if (message) { err.textContent = message; err.style.display = "block"; }
+  else { err.textContent = ""; err.style.display = "none"; }
+  overlay.style.display = "flex";
+  loginOverlayShown = true;
+  stopAutoRefresh();
+  const keyEl = document.getElementById("login-key");
+  if (document.activeElement !== keyEl) keyEl.focus();
+}
+
+document.getElementById("login-form").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const r = await fetch(API + "/api/login", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ key: document.getElementById("login-key").value })
+  });
+  if (r.ok) { location.reload(); return; }
+  showLoginOverlay(r.status === 429 ? t("login.too_many") : t("login.invalid"));
+});
+
+document.getElementById("logout-btn").addEventListener("click", async () => {
+  await fetch(API + "/api/logout", { method: "POST" }).catch(() => {});
+  document.getElementById("login-key").value = "";
+  showLoginOverlay();
+});
+
+/* ---------- Helpers de formatage ---------- */
+function fmt(n, d = 1) {
+  if (n === null || n === undefined || n === "") return "—";
+  const v = Number(n);
+  if (!Number.isFinite(v)) return "—";
+  return v.toFixed(d);
+}
+function fmtInt(n) {
+  if (n === null || n === undefined || n === "") return "—";
+  const v = Number(n);
+  if (!Number.isFinite(v)) return "—";
+  return Math.round(v).toLocaleString(localeForLang());
+}
+function fmtBytes(b) {
+  if (b === null || b === undefined || b === "") return "—";
+  const n = Number(b);
+  if (!Number.isFinite(n) || n <= 0) return "—";
+  const gb = n / 1073741824;
+  return gb >= 1 ? gb.toFixed(2) + " GB" : (n / 1048576).toFixed(0) + " MB";
+}
+function fmtMs(v) {
+  if (v === null || v === undefined || v === "") return "—";
+  const n = Number(v);
+  if (!Number.isFinite(n)) return "—";
+  if (n >= 10000) return (n / 1000).toFixed(1) + " s";
+  if (n >= 100) return n.toFixed(0) + " ms";
+  return (n >= 10 ? n.toFixed(1) : n.toFixed(2)) + " ms";
+}
+function fmtUptime(sec) {
+  const n = Number(sec);
+  if (!Number.isFinite(n) || n < 0) return "—";
+  const d = Math.floor(n / 86400), h = Math.floor((n % 86400) / 3600), m = Math.floor((n % 3600) / 60), s = Math.floor(n % 60);
+  if (d) return d + " " + t("unit.d") + " " + h + " " + t("unit.h");
+  if (h) return h + " " + t("unit.h") + " " + String(m).padStart(2, "0") + " " + t("unit.min");
+  return m + " " + t("unit.min") + " " + String(s).padStart(2, "0") + " " + t("unit.s");
+}
+// Pourcentage borné 0–100 (jauges) : une valeur non numérique devient 0.
+function clampPct(v) {
+  const n = Number(v);
+  if (!Number.isFinite(n)) return 0;
+  return Math.min(100, Math.max(0, n));
+}
+function fmtTime(ts) {
+  if (!ts) return "—";
+  return new Date(ts * 1000).toLocaleString(localeForLang(), {
+    day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false
+  });
+}
+function esc(s) {
+  return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+// Lecture tolérante d'un chemin "a.b.c" dans un objet (les réponses Splash peuvent évoluer).
+function pick(obj, path, fallback) {
+  let cur = obj;
+  for (const k of String(path).split(".")) {
+    if (cur === null || cur === undefined) return fallback;
+    cur = cur[k];
+  }
+  return cur === null || cur === undefined ? fallback : cur;
+}
+// ATTENTION : `v` est inséré BRUT (non échappé) — seul `k` passe par esc().
+// Tout appelant doit donc passer esc(...) pour toute valeur venant de l'API /
+// du serveur, sauf construction HTML intentionnelle (badgeFor, meterHtml…).
+function statRow(k, v) {
+  return `<div class="stat"><span class="k">${esc(k)}</span><span class="v">${v}</span></div>`;
+}
+function meterHtml(pct, dangerAt = 85) {
+  const p = clampPct(pct);
+  return `<div class="meter"><div style="width:${p}%;background:${p > dangerAt ? "var(--bad)" : "var(--accent)"}"></div></div>`;
+}
+function badgeFor(value) {
+  const v = String(value == null ? "" : value).toLowerCase();
+  const cls = ["nominal", "normal", "ready", "done", "end_turn", "stop", "ok"].includes(v) ? "good"
+    : ["fair", "warning", "length", "warn"].includes(v) ? "warn"
+    : ["serious", "critical", "error", "cancelled", "failed", "timeout"].includes(v) ? "bad" : "warn";
+  return `<span class="badge ${cls}">${esc(value == null || value === "" ? "—" : value)}</span>`;
+}
+
+/* ---------- Graphiques zoomables (SVG natif, sans dépendance) ---------- */
+// Chaque graphique porte une ou plusieurs séries (champ de /api/series/metrics + facteur).
+const CHART_DEFS = [
+  { key: "tps", titleKey: "charts.tps", unit: "t/s", digits: 1, series: [
+      { key: "decode", labelKey: "charts.s_decode_cum", field: "decode_tps", color: "#2563eb" },
+      { key: "interval", labelKey: "charts.s_decode_interval", field: "output_tokens_per_sec", color: "#16a34a" },
+  ]},
+  { key: "active", titleKey: "charts.active", unit: "", digits: 0, series: [
+      { key: "total", labelKey: "charts.s_active_total", field: "active_requests", color: "#2563eb" },
+      { key: "prefill", labelKey: "charts.s_active_prefill", field: "active_prefill", color: "#d97706" },
+      { key: "decode", labelKey: "charts.s_active_decode", field: "active_decode", color: "#16a34a" },
+  ]},
+  { key: "mem", titleKey: "charts.mem", unit: "GB", digits: 2, series: [
+      { key: "current", labelKey: "charts.s_mem_current", field: "mem_current_bytes", mul: 1 / 1073741824, color: "#2563eb" },
+      { key: "peak", labelKey: "charts.s_mem_peak", field: "mem_peak_bytes", mul: 1 / 1073741824, color: "#9333ea" },
+      { key: "kv", labelKey: "charts.s_kv_alloc", field: "kv_allocated_bytes", mul: 1 / 1073741824, color: "#0891b2" },
+  ]},
+  { key: "kvhit", titleKey: "charts.kvhit", unit: "%", digits: 1, fixedMax: 100, series: [
+      { key: "hit", labelKey: "charts.s_hit_rate", field: "cache_hit_rate", mul: 100, color: "#16a34a" },
+      { key: "token", labelKey: "charts.s_token_hit_rate", field: "cache_token_hit_rate", mul: 100, color: "#2563eb" },
+  ]},
+  { key: "gaps", titleKey: "charts.gaps", unit: "ms", digits: 1, series: [
+      { key: "p50", labelKey: "charts.s_gap_p50", field: "gap_p50_ms", color: "#16a34a" },
+      { key: "p95", labelKey: "charts.s_gap_p95", field: "gap_p95_ms", color: "#d97706" },
+      { key: "p99", labelKey: "charts.s_gap_p99", field: "gap_p99_ms", color: "#dc2626" },
+  ]},
+  { key: "ttft", titleKey: "charts.ttft", unit: "ms", digits: 1, series: [
+      { key: "p50", labelKey: "charts.s_ttft_p50", field: "ttft_p50_ms", color: "#16a34a" },
+      { key: "p95", labelKey: "charts.s_ttft_p95", field: "ttft_p95_ms", color: "#d97706" },
+      { key: "own", labelKey: "charts.s_own_prefill_p50", field: "ttft_own_prefill_p50_ms", color: "#2563eb" },
+  ]},
+];
+const CHART_PAD = { l: 46, r: 14, t: 10, b: 24 };
+const CHART_HEIGHT = 190;
+const CHART_RANGE_PRESETS = [
+  { labelKey: "charts.range_1h", sec: 3600 }, { labelKey: "charts.range_24h", sec: 86400 },
+  { labelKey: "charts.range_7d", sec: 604800 }, { labelKey: "charts.range_30d", sec: 2592000 }, { labelKey: "charts.range_all", sec: 0 },
+];
+const CHART_LIMIT = 5000;   // borne serveur (/api/series/metrics?limit=)
+
+let chartRows = [];          // échantillons /api/series/metrics (chronologiques)
+let chartDomain = [0, 0];    // plage complète [ts_min, ts_max]
+let chartView = null;        // fenêtre affichée [x0, x1] — null = plage complète
+let chartRangeSec = 3600;    // preset de période actif (0 = tout)
+let chartPresetSec = 3600;   // dernier preset choisi : chartResetZoom() le restaure
+let chartGeom = {};          // géométrie du dernier rendu, par clé
+let chartDrag = null;        // geste en cours {key, pointerId, startPx, curPx, moved}
+let chartHidden = new Set(); // séries masquées via la légende ("chart|series")
+let chartFullscreen = null;  // clé du chart en plein écran, ou null
+
+function chartFmtFull(ts) {
+  return new Date(ts * 1000).toLocaleString(localeForLang(), {
+    day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false
+  });
+}
+function chartFmtAxis(ts, span) {
+  const loc = localeForLang();
+  if (span <= 6 * 3600) return new Date(ts * 1000).toLocaleString(loc, { hour: "2-digit", minute: "2-digit", hour12: false });
+  if (span <= 3 * 86400) return new Date(ts * 1000).toLocaleString(loc, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false });
+  return new Date(ts * 1000).toLocaleString(loc, { day: "2-digit", month: "2-digit" });
+}
+function chartNiceCeil(v) {
+  if (!(v > 0) || !isFinite(v)) return 1;
+  const mag = Math.pow(10, Math.floor(Math.log10(v)));
+  const n = v / mag;
+  const m = n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10;
+  return m * mag;
+}
+function chartClampView(a, b) {
+  const [d0, d1] = chartDomain;
+  const full = (d1 - d0) || 1;
+  let lo = Math.min(a, b), hi = Math.max(a, b);
+  if (!isFinite(lo) || !isFinite(hi)) return null;
+  const minSpan = Math.min(full, Math.max(10, full / 5000));
+  let span = hi - lo;
+  if (span < minSpan) { const c = (lo + hi) / 2; lo = c - minSpan / 2; hi = c + minSpan / 2; span = minSpan; }
+  if (span >= full * 0.999) return null;
+  if (lo < d0) { hi += d0 - lo; lo = d0; }
+  if (hi > d1) { lo -= hi - d1; hi = d1; }
+  lo = Math.max(d0, lo); hi = Math.min(d1, hi);
+  return [lo, hi];
+}
+
+// Série d'un graphique : {seriesKey: [{x, y}]} (une métrique NULL/malformée est ignorée,
+// pas tracée à 0 — sinon creux trompeur).
+function chartSeriesFor(def) {
+  const out = {};
+  for (const s of def.series) out[s.key] = [];
+  for (const r of chartRows) {
+    if (r.ts === null || r.ts === undefined || r.ts === "") continue;
+    const x = Number(r.ts);
+    if (!Number.isFinite(x)) continue;
+    for (const s of def.series) {
+      const raw = r[s.field];
+      if (raw === null || raw === undefined || raw === "") continue;
+      const y = Number(raw);
+      if (!Number.isFinite(y)) continue;
+      out[s.key].push({ x, y: y * (s.mul || 1) });
+    }
+  }
+  return out;
+}
+
+// Points d'une série à dessiner : ceux dans la fenêtre + les points de bord qui la
+// franchissent, pour que la courbe atteigne le bord sans coupure nette.
+function chartWindowPoints(pts, x0, x1) {
+  const out = [];
+  for (let i = 0; i < pts.length; i++) {
+    const p = pts[i];
+    if (p.x >= x0 && p.x <= x1) out.push(p);
+    else if (p.x < x0 && pts[i + 1] && pts[i + 1].x >= x0) out.push(p);
+    else if (p.x > x1 && pts[i - 1] && pts[i - 1].x <= x1) out.push(p);
+  }
+  return out;
+}
+
+function chartDrawOne(def) {
+  const host = document.getElementById("cv-" + def.key);
+  if (!host) return;
+  const w = Math.max(240, Math.floor(host.clientWidth || 520));
+  const h = chartFullscreen === def.key
+    ? Math.max(320, (window.innerHeight || 800) - 160)
+    : CHART_HEIGHT;
+  const { l: padL, r: padR, t: padT, b: padB } = CHART_PAD;
+  const plotW = w - padL - padR, plotH = h - padT - padB;
+  const [x0, x1] = chartView || chartDomain;
+  const span = (x1 - x0) || 1;
+
+  const seriesData = chartSeriesFor(def);
+  const visible = def.series.filter(s => !chartHidden.has(def.key + "|" + s.key));
+  const win = {};
+  let ymax = 0;
+  for (const s of visible) {
+    win[s.key] = chartWindowPoints(seriesData[s.key] || [], x0, x1);
+    for (const p of win[s.key]) if (p.x >= x0 && p.x <= x1 && p.y > ymax) ymax = p.y;
+  }
+  // Échelle Y : fixe pour les pourcentages (0–100) ; entière pour les compteurs
+  // (requêtes actives) sinon les graduations se répètent (0, 1, 1, 2, 2).
+  const y1 = def.fixedMax ? def.fixedMax
+    : def.digits === 0 ? Math.max(4, Math.ceil(ymax * 1.1))
+    : chartNiceCeil(ymax * 1.1 || 1);
+  const sx = x => padL + ((x - x0) / span) * plotW;
+  const sy = y => padT + plotH - (y / y1) * plotH;
+
+  let svg = `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${esc(t(def.titleKey))}"><title>${esc(t(def.titleKey))}</title>`;
+  svg += `<defs><clipPath id="clip-${def.key}"><rect x="${padL}" y="${padT}" width="${plotW}" height="${plotH}"/></clipPath></defs>`;
+  for (let i = 0; i <= 4; i++) {
+    const val = y1 * i / 4;
+    const y = sy(val).toFixed(1);
+    svg += `<line x1="${padL}" x2="${padL + plotW}" y1="${y}" y2="${y}" stroke="var(--border)" stroke-dasharray="2,3"/>`;
+    const lbl = (val >= 100 || def.digits === 0) ? Math.round(val) : (val === 0 ? 0 : val.toFixed(val < 10 ? 1 : 0));
+    svg += `<text x="${padL - 6}" y="${(+y + 3).toFixed(1)}" text-anchor="end" font-size="9" fill="var(--muted)">${lbl}</text>`;
+  }
+  for (let i = 0; i <= 4; i++) {
+    const tv = x0 + span * i / 4;
+    const anchor = i === 0 ? "start" : i === 4 ? "end" : "middle";
+    svg += `<text x="${sx(tv).toFixed(1)}" y="${h - 6}" text-anchor="${anchor}" font-size="9" fill="var(--muted)">${chartFmtAxis(tv, span)}</text>`;
+  }
+
+  const msg = txt => `<text x="${padL + plotW / 2}" y="${padT + plotH / 2}" text-anchor="middle" font-size="11" fill="var(--muted)">${txt}</text>`;
+  if (!visible.length) {
+    svg += msg(esc(t("charts.no_series_visible")));
+  } else {
+    let drewAny = false;
+    svg += `<g clip-path="url(#clip-${def.key})">`;
+    for (const s of visible) {
+      const pts = win[s.key] || [];
+      if (!pts.length) continue;
+      drewAny = true;
+      const path = pts.map((p, i) => (i ? "L" : "M") + sx(p.x).toFixed(1) + " " + sy(p.y).toFixed(1)).join(" ");
+      svg += `<path d="${path}" fill="none" stroke="${s.color}" stroke-width="1.5" stroke-linejoin="round"/>`;
+      if (pts.length <= 120) {
+        for (const p of pts) svg += `<circle cx="${sx(p.x).toFixed(1)}" cy="${sy(p.y).toFixed(1)}" r="2" fill="${s.color}"/>`;
+      }
+    }
+    svg += `</g>`;
+    if (!drewAny) svg += msg(esc(t("charts.no_points")));
+  }
+
+  svg += `<g id="hov-${def.key}" style="display:none" pointer-events="none">
+      <line id="hcross-${def.key}" x1="0" x2="0" y1="${padT}" y2="${padT + plotH}" stroke="var(--muted)" stroke-dasharray="3,3"/>
+      <circle id="hdot-${def.key}" cx="0" cy="0" r="3.5" fill="var(--accent)" stroke="var(--bg)" stroke-width="1.5"/>
+    </g>`;
+  svg += `<rect id="brush-${def.key}" x="0" y="0" width="0" height="0" fill="var(--accent)" opacity="0.12" stroke="var(--accent)" stroke-width="1" pointer-events="none" style="display:none"/>`;
+  svg += `</svg>`;
+  host.innerHTML = svg;
+  const tip = document.createElement("div");
+  tip.className = "chart-tip";
+  tip.id = "tip-" + def.key;
+  host.appendChild(tip);
+
+  // Liste plate des points visibles (avec libellé de série + couleur) pour le survol.
+  const hoverPts = [];
+  for (const s of visible) {
+    for (const p of (win[s.key] || [])) {
+      hoverPts.push({ x: p.x, y: p.y, color: s.color, label: t(s.labelKey) });
+    }
+  }
+  chartGeom[def.key] = { w, h, padL, padT, plotW, plotH, x0, x1, y1, vis: hoverPts, sx, sy };
+
+  const hint = document.getElementById("chart-hint-" + def.key);
+  if (hint) hint.textContent = (hoverPts.length ? hoverPts.length + " pts" : "");
+}
+
+function chartApplyFsClass() {
+  for (const def of CHART_DEFS) {
+    const host = document.getElementById("cv-" + def.key);
+    const box = host && host.closest(".chart-box");
+    if (box) box.classList.toggle("fs", chartFullscreen === def.key);
+  }
+}
+function chartUpdateFsButtons() {
+  document.querySelectorAll(".chart-fs-btn").forEach(btn => {
+    const active = chartFullscreen === btn.dataset.key;
+    const label = t(active ? "charts.exit_fullscreen" : "charts.fullscreen");
+    btn.textContent = active ? "\u2715" : "\u26F6";
+    btn.title = label;
+    btn.setAttribute("aria-label", label);
+    btn.setAttribute("aria-pressed", active ? "true" : "false");
+  });
+}
+function chartToggleFullscreen(key) {
+  if (chartFullscreen === key) { chartExitFullscreen(); return; }
+  chartFullscreen = key;
+  chartApplyFsClass();
+  chartDrawAll();
+}
+function chartExitFullscreen() {
+  if (!chartFullscreen) return;
+  chartFullscreen = null;
+  chartApplyFsClass();
+  if (currentView === "charts" && chartRows.length) chartDrawAll();
+}
+
+function chartDrawAll() {
+  for (const def of CHART_DEFS) chartDrawOne(def);
+  const win = document.getElementById("chart-window");
+  if (win) {
+    win.textContent = chartView
+      ? chartFmtFull(chartView[0]) + " → " + chartFmtFull(chartView[1])
+      : t("charts.full_range", { n: chartRows.length });
+  }
+  const reset = document.getElementById("chart-reset");
+  if (reset) reset.disabled = !chartView;
+  chartSyncRangeButtons();
+  chartUpdateFsButtons();
+}
+
+function chartSyncRangeButtons() {
+  document.querySelectorAll("#chart-ranges button").forEach(b => {
+    b.classList.toggle("active", Number(b.dataset.sec) === chartRangeSec);
+  });
+}
+function chartSetRange(sec) {
+  chartRangeSec = sec;
+  chartPresetSec = sec;
+  chartView = null;
+  renderCharts();
+}
+function chartZoomAt(xc, factor) {
+  const [x0, x1] = chartView || chartDomain;
+  chartRangeSec = -1;   // zoom manuel : plus de preset actif
+  chartView = chartClampView(xc - (xc - x0) * factor, xc + (x1 - xc) * factor);
+  chartDrawAll();
+}
+function chartZoomStep(factor) {
+  const [x0, x1] = chartView || chartDomain;
+  chartZoomAt((x0 + x1) / 2, factor);
+}
+function chartResetZoom() {
+  chartRangeSec = chartPresetSec;  // chartDrawAll() rouvre la plage complète (= preset fetché) et resync les boutons
+  chartView = null;
+  chartHideAllHover();
+  chartDrawAll();
+}
+function chartHideAllHover() {
+  for (const def of CHART_DEFS) chartHideHover(def);
+}
+function chartHideHover(def) {
+  const g = document.getElementById("hov-" + def.key);
+  if (g) g.style.display = "none";
+  const tip = document.getElementById("tip-" + def.key);
+  if (tip) tip.style.display = "none";
+}
+
+function chartSetBrush(def) {
+  const br = document.getElementById("brush-" + def.key);
+  const g = chartGeom[def.key];
+  if (!br || !g) return;
+  if (!chartDrag || !chartDrag.moved) { br.style.display = "none"; return; }
+  const a = Math.max(g.padL, Math.min(chartDrag.startPx, chartDrag.curPx));
+  const b = Math.min(g.padL + g.plotW, Math.max(chartDrag.startPx, chartDrag.curPx));
+  br.setAttribute("x", a.toFixed(1));
+  br.setAttribute("y", g.padT);
+  br.setAttribute("width", Math.max(0, b - a).toFixed(1));
+  br.setAttribute("height", g.plotH);
+  br.style.display = "";
+}
+
+function chartAttach(def) {
+  const host = document.getElementById("cv-" + def.key);
+  if (!host || host.dataset.attached) return;
+  host.dataset.attached = "1";
+
+  const localPx = (e, g) => {
+    const rect = host.getBoundingClientRect();
+    const k = g.w / (rect.width || g.w);
+    return { px: (e.clientX - rect.left) * k, k, rect };
+  };
+
+  host.addEventListener("pointerdown", e => {
+    if (e.button !== 0) return;
+    const g = chartGeom[def.key];
+    if (!g) return;
+    const { px } = localPx(e, g);
+    if (px < g.padL || px > g.padL + g.plotW) return;
+    chartDrag = { key: def.key, pointerId: e.pointerId, startPx: px, curPx: px, moved: false };
+    try { host.setPointerCapture(e.pointerId); } catch (_) {}
+    e.preventDefault();
+  });
+
+  host.addEventListener("pointermove", e => {
+    const g = chartGeom[def.key];
+    if (!g) return;
+    const { px, k, rect } = localPx(e, g);
+
+    if (chartDrag && chartDrag.key === def.key) {
+      chartDrag.curPx = px;
+      if (Math.abs(chartDrag.curPx - chartDrag.startPx) > 5) chartDrag.moved = true;
+      chartSetBrush(def);
+      return;
+    }
+    if (px < g.padL || px > g.padL + g.plotW || !g.vis.length) { chartHideHover(def); return; }
+    const xVal = g.x0 + ((px - g.padL) / g.plotW) * (g.x1 - g.x0);
+    let best = null;
+    for (const p of g.vis) {
+      if (p.x < g.x0 || p.x > g.x1) continue;
+      if (!best || Math.abs(p.x - xVal) < Math.abs(best.x - xVal)) best = p;
+    }
+    if (!best) { chartHideHover(def); return; }
+    const gx = g.sx(best.x), gy = g.sy(best.y);
+    const hov = document.getElementById("hov-" + def.key);
+    const cross = document.getElementById("hcross-" + def.key);
+    const dot = document.getElementById("hdot-" + def.key);
+    const color = best.color || "var(--accent)";
+    if (cross) {
+      cross.setAttribute("x1", gx.toFixed(1)); cross.setAttribute("x2", gx.toFixed(1));
+      cross.setAttribute("stroke", color);
+    }
+    if (dot) {
+      dot.setAttribute("cx", gx.toFixed(1)); dot.setAttribute("cy", gy.toFixed(1));
+      dot.setAttribute("fill", color);
+    }
+    if (hov) hov.style.display = "";
+    const tip = document.getElementById("tip-" + def.key);
+    if (tip) {
+      tip.textContent = best.label + " · " + chartFmtFull(best.x) + " · " + best.y.toFixed(def.digits) + (def.unit ? " " + def.unit : "");
+      tip.style.display = "block";
+      const cssX = px / k;
+      const maxLeft = Math.max(8, (rect ? rect.width : g.w) - tip.offsetWidth - 8);
+      tip.style.left = Math.min(Math.max(8, cssX + 12), maxLeft) + "px";
+      tip.style.top = "4px";
+    }
+  });
+
+  host.addEventListener("pointerup", () => {
+    if (!chartDrag || chartDrag.key !== def.key) return;
+    const d = chartDrag;
+    chartDrag = null;
+    const br = document.getElementById("brush-" + def.key);
+    if (br) br.style.display = "none";
+    if (!d.moved) return;
+    const g = chartGeom[def.key];
+    if (!g) return;
+    const toX = p => g.x0 + ((p - g.padL) / g.plotW) * (g.x1 - g.x0);
+    chartRangeSec = -1;
+    chartView = chartClampView(toX(Math.min(d.startPx, d.curPx)), toX(Math.max(d.startPx, d.curPx)));
+    chartDrawAll();
+  });
+
+  host.addEventListener("pointercancel", () => {
+    if (chartDrag && chartDrag.key === def.key) {
+      const br = document.getElementById("brush-" + def.key);
+      if (br) br.style.display = "none";
+      chartDrag = null;
+    }
+  });
+
+  host.addEventListener("pointerleave", () => chartHideHover(def));
+
+  host.addEventListener("wheel", e => {
+    const g = chartGeom[def.key];
+    if (!g) return;
+    e.preventDefault();
+    const { px } = localPx(e, g);
+    const ratio = Math.min(1, Math.max(0, (px - g.padL) / g.plotW));
+    chartZoomAt(g.x0 + ratio * (g.x1 - g.x0), e.deltaY > 0 ? 1.25 : 0.8);
+  }, { passive: false });
+
+  host.addEventListener("dblclick", () => { chartResetZoom(); });
+}
+
+/* ---------- Auto-refresh + fraîcheur ---------- */
+const REFRESH_MS = 10000;
+let currentView = "overview";
+let overviewTimer = null;
+let overviewReqId = 0;      // compteur de séquence anti-réponses hors ordre (période + auto-refresh)
+let lastOverviewHtml = null;
+// Filtre période des KPI de l'Aperçu ("0" = tout l'historique). Survit à
+// l'auto-refresh et au changement d'onglet : renderOverview() relit la variable.
+let overviewPeriod = "0";
+
+function clockHHMM(d) {
+  return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+}
+function setStatus(ok, msg) {
+  const dot = document.getElementById("dot");
+  const txt = document.getElementById("status-text");
+  if (dot) {
+    dot.classList.toggle("on", !!ok);
+    dot.classList.toggle("off", !ok);
+  }
+  if (txt) txt.textContent = msg;
+}
+function overviewIsLive() {
+  return currentView === "overview" && document.visibilityState === "visible" && !loginOverlayShown;
+}
+function startAutoRefresh() {
+  if (overviewTimer !== null) return;
+  overviewTimer = setInterval(() => {
+    if (overviewIsLive()) renderOverview();
+  }, REFRESH_MS);
+}
+function stopAutoRefresh() {
+  if (overviewTimer !== null) { clearInterval(overviewTimer); overviewTimer = null; }
+}
+function syncAutoRefresh() {
+  if (overviewIsLive()) startAutoRefresh();
+  else stopAutoRefresh();
+}
+
+/* ---------- Vue Aperçu ---------- */
+const OVERVIEW_PERIODS = [
+  ["0", "hist.period_all"], ["3600", "charts.range_1h"], ["86400", "charts.range_24h"],
+  ["604800", "hist.period_7d"], ["2592000", "hist.period_30d"],
+];
+function overviewSummaryPath() {
+  if (!overviewPeriod || overviewPeriod === "0") return "/api/summary";
+  const now = Math.floor(Date.now() / 1000);
+  return `/api/summary?since=${now - Number(overviewPeriod)}&until=${now}`;
+}
+function overviewPeriodChanged() {
+  const sel = document.getElementById("ov-period");
+  overviewPeriod = sel ? sel.value : "0";
+  renderOverview();
+}
+function enginePhase(act) {
+  const phases = (act && act.active_phases) || {};
+  const keys = Object.keys(phases).filter(k => Number(phases[k]) > 0);
+  if (!keys.length) return t("ov.phase_idle");
+  if (keys.length > 1) return t("ov.phase_mixed");
+  const k = keys[0];
+  if (k === "prefill" || k === "prefilling") return t("ov.phase_prefill");
+  if (k === "decode" || k === "decoding") return t("ov.phase_decode");
+  return k;   // phase inconnue : echappee par l'appelant (statRow -> esc())
+}
+const TTFT_PARTS = [
+  ["own_prefill", "ov.parts.own_prefill", "#2563eb"],
+  ["claim_wait", "ov.parts.claim_wait", "#d97706"],
+  ["decode", "ov.parts.decode", "#16a34a"],
+  ["other_prefill", "ov.parts.other_prefill", "#9333ea"],
+  ["unit_wait", "ov.parts.unit_wait", "#0891b2"],
+  ["rest", "ov.parts.rest", "#71717a"],
+];
+
+function overviewBodyHtml(summary, system) {
+  const sp = (summary && summary.splash) || {};
+  const live = !!sp.up;
+  const eng = sp.engine || {};
+  const thr = sp.throughput || {};
+  const act = sp.activity || {};
+  const lat = sp.latency || {};
+  const mem = sp.memory || {};
+  const kv = sp.kv || {};
+  const tr = sp.transport || {};
+  const gs = sp.gpu_share || {};
+  const sysRam = (system && system.ram) || {};
+  const sysGpu = (system && system.gpu) || {};
+  const dash = "—";
+
+  // ---- KPI (historique /api/summary, filtré par période) ----
+  const curTps = thr.decode_tps_interval != null ? thr.decode_tps_interval
+    : (thr.output_tokens_per_sec != null ? thr.output_tokens_per_sec : thr.decode_tps);
+  const kpis = `
+    <div class="grid grid-4" style="margin-bottom:16px">
+      <div class="card"><div class="label">${t("ov.requests")}</div><div class="value">${fmtInt(summary.requests)}</div>
+        <div class="hint">${t("ov.tokens_hint", { inp: fmtInt(summary.avg_prompt), out: fmtInt(summary.avg_completion) })}</div></div>
+      <div class="card"><div class="label">${t("ov.cur_tps")}</div><div class="value">${live ? fmt(curTps) : dash} t/s</div>
+        <div class="hint">${live ? t("ov.cur_tps_hint", { decode: fmt(thr.decode_tps), prefill: fmt(thr.prefill_tps) }) : t("ov.avg_tps")}</div></div>
+      <div class="card"><div class="label">${t("ov.avg_ttft")}</div><div class="value">${fmt(summary.avg_ttft, 2)} s</div>
+        <div class="hint">${t("ov.ttft_hint")}</div></div>
+      <div class="card"><div class="label">${t("ov.avg_total")}</div><div class="value">${fmt(summary.avg_total, 2)} s</div>
+        <div class="hint">${t("ov.per_request")}</div></div>
+      <div class="card"><div class="label">${t("ov.avg_tps")}</div><div class="value">${fmt(summary.avg_tps)} t/s</div>
+        <div class="hint">${t("ov.min_max", { min: fmt(summary.min_tps), max: fmt(summary.max_tps) })}</div></div>
+    </div>`;
+
+  // ---- Blocs live Splash (/status via /api/summary.splash) ----
+  const activeN = Number(act.active_requests || 0);
+  const phases = act.active_phases || {};
+  const phaseChips = Object.keys(phases).filter(k => Number(phases[k]) > 0)
+    .map(k => `<span class="chip">${esc(k)} ×${esc(phases[k])}</span>`).join("");
+  const sched = act.scheduler || {};
+  const reqs = act.requests || {};
+  const activeCard = `
+      <div class="card">
+        <div class="head"><div class="label">${t("ov.active")}</div>
+          <span class="hint">${live ? t("ov.active_hint", { n: activeN }) : dash}</span></div>
+        <div class="value">${live ? fmtInt(activeN) : dash}</div>
+        <div class="chips">${live && phaseChips ? phaseChips : ""}</div>
+        <div class="stats">
+          ${statRow(t("ov.scheduler"), live ? `${esc(t("ov.parts.own_prefill"))}: ${fmtInt(sched.prefilling)} · ${esc(t("ov.parts.decode"))}: ${fmtInt(sched.decoding)} · queued ${fmtInt(sched.queued)} · wait ${fmtInt((Number(sched.waiting_resources) || 0) + (Number(sched.waiting_prefix) || 0) + (Number(sched.waiting_mask) || 0))}` : dash)}
+          ${statRow(t("ov.req_counts"), live ? `${fmtInt(reqs.submitted)} / ${fmtInt(reqs.completed)} · ✗ ${fmtInt(reqs.failed)} · ⏱ ${fmtInt(reqs.timed_out)}` : dash)}
+        </div>
+      </div>`;
+
+  const engineCard = `
+      <div class="card">
+        <div class="head"><div class="label">${t("ov.engine")}</div>
+          ${live ? (eng.ready ? `<span class="badge good">${t("ov.ready")}</span>` : `<span class="badge bad">${t("ov.not_ready")}</span>`) : `<span class="badge bad">${dash}</span>`}</div>
+        <div class="value small" title="${esc(eng.model || "")}">${live ? esc(shortModel(eng.model)) : dash}</div>
+        <div class="stats">
+          ${statRow(t("ov.phase"), live ? esc(enginePhase(act)) : dash)}
+          ${statRow(t("ov.uptime"), live ? fmtUptime(eng.uptime_sec) : dash)}
+          ${statRow(t("ov.transport"), live ? `${tr.ready ? "✓" : "✗"} · ${t("ov.restarts")} ${fmtInt(tr.restarts)} · ${t("ov.pending")} ${fmtInt(tr.pending)}${tr.recovering ? " · " + t("ov.recovering") : ""}` : dash)}
+          ${statRow(t("ov.thermal"), live ? badgeFor(sp.thermal || eng.thermal_state) : dash)}
+          ${statRow(t("ov.gpu_share"), live ? `${fmtInt(gs.percent)} %${Number(gs.paused_ms) ? " · " + t("ov.gpu_share_paused", { ms: fmtInt(gs.paused_ms) + " ms" }) : ""}` : dash)}
+        </div>
+      </div>`;
+
+  const p50 = lat.ttft_parts_p50_ms || {};
+  const p95 = lat.ttft_parts_p95_ms || {};
+  const total50 = TTFT_PARTS.reduce((s, [k]) => s + (Number(p50[k]) || 0), 0) || 1;
+  const partsBar = TTFT_PARTS.map(([k, , color]) => {
+    const w = (Number(p50[k]) || 0) / total50 * 100;
+    return w > 0.05 ? `<div style="width:${w.toFixed(2)}%;background:${color}" title="${esc(k)} ${fmtMs(p50[k])}"></div>` : "";
+  }).join("");
+  const ttftCard = `
+      <div class="card">
+        <div class="head"><div class="label">${t("ov.ttft_parts")}</div>
+          <span class="hint">${t("ov.ttft_parts_hint")}</span></div>
+        <div class="value small">${live ? fmtMs(lat.ttft_p50_ms) + " · p95 " + fmtMs(lat.ttft_p95_ms) : dash}</div>
+        <div class="parts-bar">${live ? partsBar : ""}</div>
+        <div class="stats">
+          ${TTFT_PARTS.map(([k, key]) => statRow(t(key), live ? fmtMs(p50[k]) + " / " + fmtMs(p95[k]) : dash)).join("")}
+        </div>
+      </div>`;
+
+  const gapCard = `
+      <div class="card">
+        <div class="head"><div class="label">${t("ov.gaps")}</div>
+          <span class="hint">ms</span></div>
+        <div class="value small">${live ? fmtMs(lat.gap_p50_ms) + " · p95 " + fmtMs(lat.gap_p95_ms) : dash}</div>
+        <div class="stats">
+          ${statRow(t("ov.gap_p50"), live ? fmtMs(lat.gap_p50_ms) : dash)}
+          ${statRow(t("ov.gap_p95"), live ? fmtMs(lat.gap_p95_ms) : dash)}
+          ${statRow(t("ov.gap_p99"), live ? fmtMs(lat.gap_p99_ms) : dash)}
+          ${statRow(t("ov.itl") + " " + t("ov.itl_hint"), live ? fmtMs(lat.itl_p50_ms) + " / " + fmtMs(lat.itl_p95_ms) : dash)}
+        </div>
+      </div>`;
+
+  const hitPct = kv.hit_rate != null ? clampPct(Number(kv.hit_rate) * 100) : null;
+  const tokHitPct = kv.token_hit_rate != null ? clampPct(Number(kv.token_hit_rate) * 100) : null;
+  const kvCard = `
+      <div class="card">
+        <div class="head"><div class="label">${t("ov.kv")}</div>
+          <span class="hint">${t("ov.kv_hit")} / ${t("ov.kv_token_hit")}</span></div>
+        <div class="value small">${live ? fmt(hitPct) + " % / " + fmt(tokHitPct) + " %" : dash}</div>
+        ${meterHtml(tokHitPct || 0, 101)}
+        <div class="stats">
+          ${statRow(t("ov.kv_reused"), live ? fmtInt(kv.reused_tokens) + " / " + fmtInt(kv.prompt_tokens) : dash)}
+          ${statRow(t("ov.kv_hit_tokens"), live ? fmtInt(kv.kv_hit_tokens) : dash)}
+          ${statRow(t("ov.kv_alloc"), live ? fmtBytes(kv.allocated_bytes) : dash)}
+          ${statRow(t("ov.kv_pages"), live ? fmtInt(kv.pages_active) + " / " + fmtInt(kv.pages_allocated) : dash)}
+        </div>
+      </div>`;
+
+  const usedPct = mem.used_ratio != null ? clampPct(Number(mem.used_ratio) * 100) : null;
+  const memCard = `
+      <div class="card">
+        <div class="head"><div class="label">${t("ov.memory")}</div>
+          ${live ? badgeFor(mem.pressure || eng.memory_pressure) : `<span class="badge bad">${dash}</span>`}</div>
+        <div class="value small">${live ? fmtBytes(mem.current_bytes) + " / " + fmtBytes(mem.limit_bytes) : dash}</div>
+        ${meterHtml(usedPct || 0)}
+        <div class="stats">
+          ${statRow(t("ov.mem_peak"), live ? fmtBytes(mem.peak_bytes) : dash)}
+          ${statRow(t("ov.mem_headroom"), live ? fmtBytes(mem.headroom_bytes) : dash)}
+          ${statRow(t("ov.mem_limit"), live ? fmtBytes(mem.limit_bytes) : dash)}
+        </div>
+      </div>`;
+
+  const gpuPct = clampPct(sysGpu.util);
+  const gpuCard = `
+      <div class="card">
+        <div class="label">${t("ov.gpu")}</div>
+        <div class="value">${sysGpu.util != null ? esc(sysGpu.util) + " %" : dash}</div>
+        ${meterHtml(gpuPct)}
+        <div class="hint">${sysGpu.util != null ? esc(t("ov.gpu_hint")) + (sysGpu.model ? " · " + esc(sysGpu.model) : "") : t("ov.gpu_unavailable")}</div>
+      </div>`;
+
+  const ramPct = sysRam.total ? clampPct(sysRam.used / sysRam.total * 100) : 0;
+  const ramCard = `
+      <div class="card">
+        <div class="label">${t("ov.ram")}</div>
+        <div class="value">${fmt(sysRam.used)} / ${fmt(sysRam.total)} GB</div>
+        ${meterHtml(ramPct)}
+        <div class="hint">${t("ov.free", { n: fmt(sysRam.free) })}</div>
+      </div>`;
+
+  return `${kpis}
+    ${live ? "" : `<div class="banner">${t("ov.offline")}</div>`}
+    <div class="grid grid-2">
+      ${activeCard}
+      ${engineCard}
+      ${ttftCard}
+      ${gapCard}
+      ${kvCard}
+      ${memCard}
+    </div>
+    <div class="grid grid-2" style="margin-top:16px">
+      ${gpuCard}
+      ${ramCard}
+    </div>`;
+}
+
+// Nom court d'un modèle : dernier segment après « / », sans « .gguf ».
+function shortModel(model) {
+  let s = String(model || "");
+  const slash = s.lastIndexOf("/");
+  if (slash >= 0 && slash < s.length - 1) s = s.slice(slash + 1);
+  if (s.toLowerCase().endsWith(".gguf")) s = s.slice(0, -5);
+  return s || "—";
+}
+
+async function renderOverview() {
+  if (loginOverlayShown) return; // overlay de login affiché : pas de requête 401 en boucle
+  // Course période / auto-refresh : chaque appel prend un numéro de séquence et
+  // seule la réponse de la dernière requête partie met à jour la vue.
+  const seq = ++overviewReqId;
+  try {
+    const [summary, system] = await Promise.all([api(overviewSummaryPath()), api("/api/system")]);
+    if (seq !== overviewReqId) return; // réponse obsolète : ignorée
+    const el = document.getElementById("view-overview");
+    // La barre de période est montée une seule fois (hors zone rafraîchie) pour ne pas
+    // fermer le <select> à chaque tick de l'auto-refresh. Elle porte la langue avec
+    // laquelle elle a été construite (data-lang) : un changement de langue la fait
+    // reconstruire, sinon libellés et options resteraient dans l'ancienne langue.
+    const toolbar = el.querySelector(".ov-toolbar");
+    const lang = resolveLang();
+    if (!document.getElementById("ov-body") || !toolbar || toolbar.dataset.lang !== lang) {
+      lastOverviewHtml = null;   // le corps sera ré-écrit par le nouveau rendu
+      el.innerHTML = `
+        <div class="ov-toolbar" data-lang="${esc(lang)}">
+          <label for="ov-period">${t("ov.period_label")}</label>
+          <select id="ov-period" onchange="overviewPeriodChanged()">
+            ${OVERVIEW_PERIODS.map(([val, key]) => `<option value="${val}">${t(key)}</option>`).join("")}
+          </select>
+          <span class="ov-filter-note" id="ov-note"></span>
+        </div>
+        <div id="ov-body"></div>`;
+      const sel = document.getElementById("ov-period");
+      if (sel) sel.value = overviewPeriod;
+    }
+    const body = document.getElementById("ov-body");
+    const html = overviewBodyHtml(summary || {}, system || {});
+    if (body && html !== lastOverviewHtml) { body.innerHTML = html; lastOverviewHtml = html; }
+    const note = document.getElementById("ov-note");
+    if (note) note.textContent = overviewPeriod && overviewPeriod !== "0" ? t("ov.note_period") : t("ov.note_all");
+    setStatus(true, t("status.updated", { time: clockHHMM(new Date()) }));
+  } catch (err) {
+    if (seq !== overviewReqId) return; // erreur d'une requête obsolète : ignorée
+    const el = document.getElementById("view-overview");
+    if (el && lastOverviewHtml === null) el.innerHTML = `<div class="empty">${t("common.load_error")}</div>`;
+    setStatus(false, t("status.api_error", { msg: (err && err.message) || t("status.unreachable") }));
+  }
+}
+
+/* ---------- Vue Historique : filtres + pagination ---------- */
+let historyOffset = 0;   // début de la page courante (côté API)
+let historyTotal = 0;    // data.total de la dernière réponse
+let historyRows = [];    // lignes de la page courante (aperçus tronqués ; détail via /api/requests/<id>)
+let historyReqId = 0;    // compteur de séquence anti-réponses hors ordre
+let historyDebounce = null; // timer du debounce de la frappe (#f-q)
+const HISTORY_DEBOUNCE_MS = 250;
+// Filtres courants de l'Historique : conservés au retour sur l'onglet et au changement
+// de langue — seul un changement explicite de filtre remet historyOffset à zéro.
+const historyFilters = { period: "0", dialect: "", limit: "100", q: "" };
+
+function historySyncFilters() {
+  const periodEl = document.getElementById("f-period");
+  const dialectEl = document.getElementById("f-dialect");
+  const limitEl = document.getElementById("f-limit");
+  const qEl = document.getElementById("f-q");
+  if (periodEl) historyFilters.period = periodEl.value;
+  if (dialectEl) historyFilters.dialect = dialectEl.value;
+  if (limitEl) historyFilters.limit = limitEl.value;
+  if (qEl) historyFilters.q = qEl.value;
+}
+
+function historyLimit() {
+  const el = document.getElementById("f-limit");
+  return parseInt(el ? el.value : "100", 10) || 100;
+}
+
+// Période sélectionnée, en secondes (0 = « Tout », aucun filtre since/until).
+function historyPeriodSec() {
+  const el = document.getElementById("f-period");
+  return Math.max(0, parseInt(el ? el.value : "0", 10) || 0);
+}
+
+// Changer période, protocole ou limite : rechargement immédiat (sans debounce),
+// la pagination repart du début et un éventuel debounce de recherche en attente est annulé.
+function historyFilterChanged() {
+  historySyncFilters();
+  if (historyDebounce !== null) { clearTimeout(historyDebounce); historyDebounce = null; }
+  historyOffset = 0;
+  loadHistory();
+}
+
+// Frappe dans la recherche : debounce 250 ms avant loadHistory().
+function historySearchInput() {
+  historySyncFilters();
+  historyOffset = 0;
+  if (historyDebounce !== null) clearTimeout(historyDebounce);
+  historyDebounce = setTimeout(() => {
+    historyDebounce = null;
+    loadHistory();
+  }, HISTORY_DEBOUNCE_MS);
+}
+
+function historyPage(dir) {
+  if (historyDebounce !== null) { clearTimeout(historyDebounce); historyDebounce = null; }
+  const limit = historyLimit();
+  const next = historyOffset + dir * limit;
+  if (next < 0) return;
+  if (dir > 0 && next >= historyTotal) return;
+  historyOffset = next;
+  loadHistory();
+}
+
+function updateHistoryPager(count, limit) {
+  const pager = document.getElementById("history-pager");
+  if (!pager) return;
+  if (!count || !historyTotal) { pager.hidden = true; return; }
+  const prev = document.getElementById("pg-prev");
+  const next = document.getElementById("pg-next");
+  document.getElementById("pg-info").textContent =
+    t("hist.pager_info", { start: historyOffset + 1, end: historyOffset + count, total: historyTotal });
+  prev.disabled = historyOffset <= 0;
+  next.disabled = historyOffset + limit >= historyTotal;
+  pager.hidden = false;
+}
+
+async function renderHistory() {
+  const el = document.getElementById("view-history");
+  // Protocoles observés : /api/proxy.sources.by_dialect (proxy-enregistreur + log Splash).
+  let dialects = [];
+  try {
+    const proxy = await api("/api/proxy");
+    const list = pick(proxy, "sources.by_dialect", []);
+    if (Array.isArray(list)) dialects = list;
+  } catch (err) { dialects = []; }
+  const dialectOpts = [`<option value="">${t("hist.all_dialects")}</option>`];
+  let dialectFound = false;
+  for (const d of dialects) {
+    const val = d.dialect == null ? "" : String(d.dialect);
+    if (!val) continue;
+    if (val === historyFilters.dialect) dialectFound = true;
+    dialectOpts.push(`<option value="${esc(val)}"${val === historyFilters.dialect ? " selected" : ""}>${esc(val)} (${esc(d.n ?? "—")})</option>`);
+  }
+  if (historyFilters.dialect && !dialectFound) {
+    dialectOpts.push(`<option value="${esc(historyFilters.dialect)}" selected>${esc(historyFilters.dialect)}</option>`);
+  }
+  const periodOpts = [
+    ["0", "hist.period_all"], ["3600", "charts.range_1h"], ["86400", "charts.range_24h"],
+    ["604800", "hist.period_7d"], ["2592000", "hist.period_30d"],
+  ].map(([val, key]) =>
+    `<option value="${val}"${val === historyFilters.period ? " selected" : ""}>${t(key)}</option>`
+  ).join("");
+  const limitOpts = ["50", "100", "200", "500"].map(val =>
+    `<option value="${val}"${val === historyFilters.limit ? " selected" : ""}>${val}</option>`
+  ).join("");
+  el.innerHTML = `
+    <div class="filters">
+      <select id="f-period" title="${esc(t("hist.period_title"))}" aria-label="${esc(t("hist.period_title"))}" onchange="historyFilterChanged()">
+        ${periodOpts}
+      </select>
+      <select id="f-dialect" title="${esc(t("hist.dialect"))}" aria-label="${esc(t("hist.dialect"))}" onchange="historyFilterChanged()">
+        ${dialectOpts.join("")}
+      </select>
+      <input id="f-q" value="${esc(historyFilters.q)}" placeholder="${esc(t("hist.search_placeholder"))}" aria-label="${esc(t("hist.search_placeholder"))}" oninput="historySearchInput()">
+      <select id="f-limit" aria-label="${esc(t("hist.limit_label"))}" onchange="historyFilterChanged()">
+        ${limitOpts}
+      </select>
+    </div>
+    <div id="history-table"></div>
+    <div class="pager" id="history-pager" hidden>
+      <button type="button" id="pg-prev" onclick="historyPage(-1)">${t("hist.prev")}</button>
+      <span class="pager-info" id="pg-info"></span>
+      <button type="button" id="pg-next" onclick="historyPage(1)">${t("hist.next")}</button>
+    </div>`;
+  await loadHistory();
+}
+
+function historyDetailHtml(r) {
+  const meta = [
+    [t("hist.k.reqid"), r.request_id],
+    [t("hist.k.model"), r.model],
+    [t("hist.k.source"), r.source],
+    [t("hist.k.dialect"), r.dialect],
+    [t("hist.k.cached"), r.cached_tokens],
+    [t("hist.k.effort"), r.effort],
+    [t("hist.k.reuse"), r.reuse_reason],
+    [t("hist.k.http"), r.http_status],
+    [t("hist.k.streamed"), r.streamed == null ? null : (Number(r.streamed) ? t("hist.yes") : t("hist.no"))],
+    [t("hist.k.thinking"), r.thinking_tokens],
+    [t("hist.k.tools"), r.tools_count != null ? String(r.tools_count) + (r.tools_sig ? " · " + r.tools_sig : "") : null],
+    [t("hist.k.cycle"), r.tokens_per_cycle],
+    [t("hist.k.error"), r.error_code],
+    [t("hist.k.ua"), r.user_agent],
+  ].filter(([, v]) => v !== null && v !== undefined && v !== "");
+  let html = `<div class="detail-grid">${meta.map(([k, v]) => statRow(k, esc(v))).join("")}</div>`;
+  let parts = null;
+  if (r.ttft_parts) { try { parts = JSON.parse(r.ttft_parts); } catch (_) { parts = null; } }
+  if (parts && typeof parts === "object" && !Array.isArray(parts)) {
+    html += `<div class="detail-sub">${t("hist.detail.ttft_parts")}</div>` +
+      Object.keys(parts).map(k => statRow(k, esc(fmtMs(parts[k])))).join("");
+  }
+  html += `<div class="detail-sub">${t("hist.detail_prompt")}</div><div class="detail-pre">${esc(r.prompt || "—")}</div>`;
+  html += `<div class="detail-sub">${t("hist.detail_response")}</div><div class="detail-pre">${esc(r.response || "—")}</div>`;
+  return html;
+}
+
+async function loadHistory() {
+  const periodEl = document.getElementById("f-period");
+  const qEl = document.getElementById("f-q");
+  // Filtres non montés (vue quittée avant la fin d'un debounce, erreur de rendu) : rien à charger.
+  if (!periodEl || !qEl) return;
+  historySyncFilters();
+  const dialect = historyFilters.dialect;
+  const q = qEl.value;
+  const limit = historyLimit();
+  const period = historyPeriodSec();
+  // Période : since = maintenant - N secondes, until = maintenant (epoch seconds).
+  let periodQs = "";
+  if (period > 0) {
+    const now = Math.floor(Date.now() / 1000);
+    periodQs = `&since=${now - period}&until=${now}`;
+  }
+  const dialectQs = dialect ? `&dialect=${encodeURIComponent(dialect)}` : "";
+  const seq = ++historyReqId;
+  let data;
+  try {
+    data = await api(`/api/requests?q=${encodeURIComponent(q)}&limit=${limit}&offset=${historyOffset}${dialectQs}${periodQs}`);
+  } catch (err) {
+    if (seq !== historyReqId) return; // erreur d'une requête obsolète : ignorée
+    const elErr = document.getElementById("history-table");
+    if (elErr) elErr.innerHTML = `<div class="empty">${t("common.load_error")}</div>`;
+    updateHistoryPager(0, limit);
+    return;
+  }
+  if (seq !== historyReqId) return; // réponse hors ordre : ignorée
+  historyTotal = data.total || 0;
+  // Offset devenu hors bornes (jeu de données qui rétrécit) : on retombe sur la dernière page valide.
+  if (historyOffset > 0 && historyOffset >= historyTotal) {
+    historyOffset = Math.floor(Math.max(historyTotal - 1, 0) / limit) * limit;
+    return loadHistory();
+  }
+  const el = document.getElementById("history-table");
+  if (!el) return;
+  const rows = Array.isArray(data.rows) ? data.rows : [];
+  historyRows = rows;
+  if (!rows.length) {
+    el.innerHTML = `<div class="empty">${t("hist.empty")}</div>`;
+    updateHistoryPager(0, limit);
+    return;
+  }
+  el.innerHTML = `<table><thead><tr>
+    <th>${t("hist.col.time")}</th><th>${t("hist.col.endpoint")}</th><th class="num">${t("hist.col.tokens_in")}</th>
+    <th class="num">${t("hist.col.tokens_out")}</th><th class="num">${t("hist.col.ttft")}</th>
+    <th class="num">${t("hist.col.duration")}</th><th class="num">${t("hist.col.tps")}</th>
+    <th>${t("hist.col.stop")}</th><th></th>
+  </tr></thead><tbody>${rows.map((r, i) => `
+    <tr class="expand" id="row-${i}">
+      <td>${fmtTime(r.ts_end)}</td>
+      <td title="${esc(r.endpoint || r.dialect || "")}">${esc(r.endpoint || r.dialect || "—")}</td>
+      <td class="num">${fmtInt(r.prompt_tokens)}</td>
+      <td class="num">${fmtInt(r.completion_tokens)}</td>
+      <td class="num">${r.ttft_ms != null ? fmtMs(r.ttft_ms) : fmt(r.ttft_sec, 3) + "s"}</td>
+      <td class="num">${fmt(r.total_time_sec, 2)}s</td>
+      <td class="num">${fmt(r.tokens_per_second)}</td>
+      <td>${r.error_code ? badgeFor("error") + " " + esc(r.error_code) : badgeFor(r.stop_reason)}</td>
+      <td><button type="button" class="expand-btn" id="expand-${i}" aria-expanded="false" aria-controls="detail-${i}" aria-label="${esc(t("hist.expand"))}" onclick="toggleDetail(${i})">▾</button></td>
+    </tr>
+    <tr><td colspan="9" style="padding:0">
+      <div class="detail" id="detail-${i}"></div>
+    </td></tr>`).join("")}</tbody></table>`;
+  updateHistoryPager(rows.length, limit);
+}
+
+async function toggleDetail(i) {
+  const d = document.getElementById("detail-" + i);
+  if (!d) return;
+  const shown = d.classList.toggle("show");
+  const btn = document.getElementById("expand-" + i);
+  if (btn) btn.setAttribute("aria-expanded", shown ? "true" : "false");
+  if (!shown || d.dataset.loaded) return;
+  // Détail chargé à la première ouverture du pli (GET /api/requests/<id>) :
+  // la liste ne transporte que des aperçus tronqués (2 Ko). Repli sur
+  // l'aperçu de la ligne si le fetch échoue ; pas de re-fetch ensuite.
+  const r = historyRows[i];
+  d.innerHTML = `<div class="empty">…</div>`;
+  d.dataset.loaded = "1";
+  try {
+    d.innerHTML = historyDetailHtml(await api(`/api/requests/${encodeURIComponent(r.id)}`));
+  } catch (err) {
+    d.innerHTML = r ? historyDetailHtml(r) : `<div class="empty">${t("common.load_error")}</div>`;
+  }
+}
+
+/* ---------- Légendes de séries (une par graphique) ---------- */
+function chartRenderLegends() {
+  for (const def of CHART_DEFS) {
+    const box = document.getElementById("legend-" + def.key);
+    if (!box) continue;
+    box.innerHTML = def.series.map(s => {
+      const hidden = chartHidden.has(def.key + "|" + s.key);
+      return `<button type="button" class="legend-item${hidden ? " hidden" : ""}" data-chart="${def.key}" data-series="${s.key}" title="${esc(t(s.labelKey))}" aria-pressed="${hidden ? "false" : "true"}">` +
+        `<span class="legend-dot" style="background:${s.color}"></span>` +
+        `<span class="legend-label">${esc(t(s.labelKey))}</span></button>`;
+    }).join("");
+    box.querySelectorAll(".legend-item").forEach(el => {
+      el.addEventListener("click", () => {
+        const k = el.dataset.chart + "|" + el.dataset.series;
+        if (chartHidden.has(k)) chartHidden.delete(k); else chartHidden.add(k);
+        chartRenderLegends();
+        chartDrawAll();
+      });
+    });
+  }
+}
+
+// Vide l'état des graphiques après un rendu en échec / sans données.
+function chartResetState() {
+  chartRows = [];
+  chartDomain = [0, 0];
+  chartView = null;
+  chartGeom = {};
+  chartFullscreen = null;
+  chartDrag = null;
+}
+
+// Barre de presets partagée : affichée aussi en cas d'erreur / sans données,
+// pour pouvoir changer de période (le défaut reste 1 h, cf. chartRangeSec).
+function chartToolbarHtml() {
+  return `
+    <div class="chart-toolbar">
+      <div class="btn-group" id="chart-ranges">
+        ${CHART_RANGE_PRESETS.map(p => `<button type="button" data-sec="${p.sec}" onclick="chartSetRange(${p.sec})">${t(p.labelKey)}</button>`).join("")}
+      </div>
+      <div class="btn-group">
+        <button type="button" title="${t("charts.zoom_in")}" onclick="chartZoomStep(0.7)">+</button>
+        <button type="button" title="${t("charts.zoom_out")}" onclick="chartZoomStep(1.4)">−</button>
+        <button type="button" id="chart-reset" title="${t("charts.zoom_reset_title")}" onclick="chartResetZoom()">${t("charts.zoom_reset")}</button>
+      </div>
+      <span class="chart-window" id="chart-window"></span>
+    </div>
+    <p class="chart-help">${t("charts.help")}</p>`;
+}
+
+async function renderCharts() {
+  const el = document.getElementById("view-charts");
+  const since = chartRangeSec > 0 ? Math.floor(Date.now() / 1000) - chartRangeSec : null;
+  let data;
+  try {
+    data = await api(`/api/series/metrics?limit=${CHART_LIMIT}` + (since ? `&since=${since}` : ""));
+  } catch (err) { chartResetState(); el.innerHTML = chartToolbarHtml() + `<div class="empty">${t("charts.api_error")}</div>`; chartSyncRangeButtons(); return; }
+  const rows = Array.isArray(data && data.rows) ? data.rows : [];
+  if (!rows.length) { chartResetState(); el.innerHTML = chartToolbarHtml() + `<div class="empty">${t("common.no_data")}</div>`; chartSyncRangeButtons(); return; }
+  chartRows = rows;
+  const xs = rows.map(r => Number(r.ts)).filter(Number.isFinite);
+  chartDomain = [Math.min(...xs), Math.max(...xs)];
+  if (!(chartDomain[1] > chartDomain[0])) chartDomain = [chartDomain[0], chartDomain[0] + 1];
+  chartView = null;
+
+  el.innerHTML = chartToolbarHtml() + `
+    <div class="grid grid-2">
+      ${CHART_DEFS.map(d => `
+        <div class="chart-box">
+          <div class="chart-head"><h3>${t(d.titleKey)}</h3><span class="chart-head-right"><span class="chart-hint" id="chart-hint-${d.key}"></span><button type="button" class="chart-fs-btn" data-key="${d.key}" title="${t("charts.fullscreen")}" aria-label="${t("charts.fullscreen")}" aria-pressed="false" onclick="chartToggleFullscreen('${d.key}')">\u26F6</button></span></div>
+          <div class="chart-legend-inline" id="legend-${d.key}"></div>
+          <div class="chart-canvas" id="cv-${d.key}"></div>
+        </div>`).join("")}
+    </div>`;
+  chartRenderLegends();
+  chartSyncRangeButtons(); // défaut explicite : 1 h (chartRangeSec=3600) dès le premier rendu
+  for (const def of CHART_DEFS) chartAttach(def);
+  chartApplyFsClass();
+  chartDrawAll();
+}
+
+/* ---------- Vue Comparatif ---------- */
+// Splash sert UN modèle : on compare par dimension (taille de prompt, protocole,
+// période, endpoint, stop_reason, source) via /api/compare?by=<dim>.
+const COMPARE_DIMS = ["prompt_size", "dialect", "period", "endpoint", "stop_reason", "source"];
+let compareDim = "prompt_size";
+
+function compareDimChanged() {
+  const sel = document.getElementById("cmp-dim");
+  compareDim = sel ? sel.value : "prompt_size";
+  renderCompare();
+}
+
+async function renderCompare() {
+  const el = document.getElementById("view-compare");
+  let data;
+  try { data = await api("/api/compare?by=" + encodeURIComponent(compareDim)); }
+  catch (err) { el.innerHTML = `<div class="empty">${t("common.load_error")}</div>`; return; }
+  const groups = Array.isArray(data && data.groups) ? data.groups : [];
+  const dimOpts = COMPARE_DIMS.map(d =>
+    `<option value="${d}"${d === compareDim ? " selected" : ""}>${t("cmp.dim." + d)}</option>`).join("");
+  const toolbar = `
+    <div class="ov-toolbar">
+      <label for="cmp-dim">${t("cmp.dim_label")}</label>
+      <select id="cmp-dim" onchange="compareDimChanged()">${dimOpts}</select>
+    </div>
+    <p class="chart-help">${t("cmp.note")}</p>`;
+  if (!groups.length) { el.innerHTML = toolbar + `<div class="empty">${t("common.no_data")}</div>`; return; }
+  el.innerHTML = toolbar + `
+    <table><thead><tr>
+      <th>${t("cmp.col.group")}</th><th class="num">${t("cmp.col.requests")}</th><th class="num">${t("cmp.col.avg_tps")}</th>
+      <th class="num">${t("cmp.col.min_tps")}</th><th class="num">${t("cmp.col.max_tps")}</th><th class="num">${t("cmp.col.avg_ttft")}</th>
+      <th class="num">${t("cmp.col.avg_duration")}</th><th class="num">${t("cmp.col.max_duration")}</th>
+      <th class="num">${t("cmp.col.avg_prompt")}</th><th class="num">${t("cmp.col.avg_completion")}</th>
+      <th class="num">${t("cmp.col.total_tokens")}</th>
+    </tr></thead><tbody>${groups.map(g => `
+      <tr>
+        <td>${esc(g.group)}</td>
+        <td class="num">${fmtInt(g.requests)}</td>
+        <td class="num">${fmt(g.avg_tps)}</td>
+        <td class="num">${fmt(g.min_tps)}</td>
+        <td class="num">${fmt(g.max_tps)}</td>
+        <td class="num">${fmt(g.avg_ttft, 2)}s</td>
+        <td class="num">${fmt(g.avg_duration, 2)}s</td>
+        <td class="num">${fmt(g.max_duration, 2)}s</td>
+        <td class="num">${fmtInt(g.avg_prompt)}</td>
+        <td class="num">${fmtInt(g.avg_completion)}</td>
+        <td class="num">${fmtInt(g.total_tokens)}</td>
+      </tr>`).join("")}</tbody></table>`;
+}
+
+/* ---------- Router ---------- */
+document.querySelectorAll("nav button").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll("nav button").forEach(b => { b.classList.remove("active"); b.setAttribute("aria-selected", "false"); b.tabIndex = -1; });
+    document.querySelectorAll(".section").forEach(s => s.classList.remove("active"));
+    btn.classList.add("active");
+    btn.setAttribute("aria-selected", "true"); btn.tabIndex = 0;
+    const view = btn.dataset.view;
+    if (chartFullscreen) { chartFullscreen = null; document.querySelectorAll(".chart-box.fs").forEach(el => el.classList.remove("fs")); }
+    // Quitter l'Historique annule un debounce de recherche en attente : sinon loadHistory()
+    // partirait après le changement de vue, sans les filtres montés (#f-period absent).
+    if (historyDebounce !== null) { clearTimeout(historyDebounce); historyDebounce = null; }
+    currentView = view;
+    document.getElementById("view-" + view).classList.add("active");
+    syncAutoRefresh();
+    ({ overview: renderOverview, history: renderHistory, charts: renderCharts, compare: renderCompare })[view]();
+  });
+});
+
+// Barre d'onglets (role="tablist") : flèches gauche/droite + Home/End déplacent le focus
+// et activent l'onglet, comme attendu d'un tablist.
+const navButtons = [...document.querySelectorAll("nav button")];
+navButtons.forEach((btn, idx) => {
+  btn.addEventListener("keydown", ev => {
+    let next = null;
+    if (ev.key === "ArrowRight") next = (idx + 1) % navButtons.length;
+    else if (ev.key === "ArrowLeft") next = (idx - 1 + navButtons.length) % navButtons.length;
+    else if (ev.key === "Home") next = 0;
+    else if (ev.key === "End") next = navButtons.length - 1;
+    if (next === null) return;
+    ev.preventDefault();
+    navButtons[next].focus();
+    navButtons[next].click();
+  });
+});
+
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") {
+    if (currentView === "overview" && !loginOverlayShown) renderOverview();
+    syncAutoRefresh();
+  } else {
+    stopAutoRefresh();
+  }
+});
+
+let chartResizeTimer = null;
+window.addEventListener("resize", () => {
+  if (currentView !== "charts" || !chartRows.length) return;
+  clearTimeout(chartResizeTimer);
+  chartResizeTimer = setTimeout(() => {
+    if (currentView === "charts") chartDrawAll();
+  }, 150);
+});
+
+async function boot() {
+  currentView = "overview";
+  await renderOverview();
+  syncAutoRefresh();
+}
+
+(async function init() {
+  await boot();
+})();
+</script>
+</body>
+</html>
